@@ -252,6 +252,17 @@ public class FlashcardController {
     }
 
     /**
+     * Retrieves dictionary information for a word passed as query parameter, which allows fronts containing slashes.
+     *
+     * @param word the word to look up
+     * @return a Mono containing dictionary entries for the word
+     */
+    @GetMapping("/words")
+    public Mono<List<DictionaryEntry>> getWordByQuery(@RequestParam String word) {
+        return dictionaryClient.getWord(word);
+    }
+
+    /**
      * Retrieves dictionary information for a specific word.
      *
      * @param word the word to look up

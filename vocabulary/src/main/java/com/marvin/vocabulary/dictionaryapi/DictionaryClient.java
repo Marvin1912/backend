@@ -26,10 +26,14 @@ public class DictionaryClient {
     private final WiktionaryResponseMapper responseMapper;
 
     public DictionaryClient(WiktionaryResponseMapper responseMapper) {
-        this.responseMapper = responseMapper;
-        this.webClient = WebClient.builder()
+        this(responseMapper, WebClient.builder()
                 .baseUrl("https://en.wiktionary.org/api/rest_v1")
-                .build();
+                .build());
+    }
+
+    DictionaryClient(WiktionaryResponseMapper responseMapper, WebClient webClient) {
+        this.responseMapper = responseMapper;
+        this.webClient = webClient;
     }
 
     public Mono<List<DictionaryEntry>> getWord(String word) {
@@ -42,6 +46,17 @@ public class DictionaryClient {
             return Mono.error(new InvalidWordException(word));
         }
 
+        final String[] tokens = term.split("\\s+");
+        if (tokens.length <= 1) {
+            return fetch(term, word);
+        }
+        return fetch(term, word).onErrorResume(
+                WordNotFoundException.class,
+                original -> fetch(tokens[0], word).onErrorResume(WordNotFoundException.class, ignored -> Mono.error(original))
+        );
+    }
+
+    private Mono<List<DictionaryEntry>> fetch(String term, String word) {
         return webClient.get()
                 .uri("/page/definition/" + term)
                 .retrieve()
