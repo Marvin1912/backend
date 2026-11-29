@@ -8,6 +8,7 @@ import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -25,6 +26,7 @@ public class DictionaryClient {
     private final WebClient webClient;
     private final WiktionaryResponseMapper responseMapper;
 
+    @Autowired
     public DictionaryClient(WiktionaryResponseMapper responseMapper) {
         this(responseMapper, WebClient.builder()
                 .baseUrl("https://en.wiktionary.org/api/rest_v1")
