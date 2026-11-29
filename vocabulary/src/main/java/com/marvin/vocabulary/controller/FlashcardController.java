@@ -16,6 +16,7 @@ import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import com.marvin.vocabulary.model.FlashcardEntity;
 import com.marvin.vocabulary.service.FlashcardService;
+import com.marvin.vocabulary.service.TranslationTextBuilder;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -129,15 +130,16 @@ public class FlashcardController {
      *
      * @param word           the word to translate
      * @param context        the translation context
+     * @param partOfSpeech   the optional part of speech used to prefix the word
      * @param sourceLanguage the source language
      * @param targetLanguage the target language
      * @return a configured TranslateTextRequest
      */
-    private TranslateTextRequest createTranslationRequest(String word, String context,
+    private TranslateTextRequest createTranslationRequest(String word, String context, String partOfSpeech,
             SourceLanguageText sourceLanguage,
             TargetLanguageText targetLanguage) {
-        TranslateTextRequest request = new TranslateTextRequest();
-        request.setText(List.of(word));
+        final TranslateTextRequest request = new TranslateTextRequest();
+        request.setText(List.of(TranslationTextBuilder.build(word, partOfSpeech)));
         request.setContext(context);
         request.setSourceLang(sourceLanguage);
         request.setTargetLang(targetLanguage);
@@ -341,6 +343,7 @@ public class FlashcardController {
      *
      * @param word           the word to translate
      * @param context        the translation context
+     * @param partOfSpeech   the optional part of speech (noun, verb, ...) used to prefix the word for DeepL
      * @param sourceLanguage the source language (default: EN)
      * @param targetLanguage the target language (default: DE)
      * @return a Flux of translation results
@@ -349,11 +352,12 @@ public class FlashcardController {
     public Flux<Translation> getTranslation(
             @RequestParam String word,
             @RequestParam String context,
+            @RequestParam(required = false) String partOfSpeech,
             @RequestParam(defaultValue = "EN") SourceLanguageText sourceLanguage,
             @RequestParam(defaultValue = "DE") TargetLanguageText targetLanguage
     ) {
-        TranslateTextRequest translationRequest = createTranslationRequest(
-                word, context, sourceLanguage, targetLanguage
+        final TranslateTextRequest translationRequest = createTranslationRequest(
+                word, context, partOfSpeech, sourceLanguage, targetLanguage
         );
 
         return translateTextApi.translateText(translationRequest)
