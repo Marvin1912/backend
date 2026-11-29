@@ -37,12 +37,13 @@ public class DictionaryClient {
             return Mono.error(new InvalidWordException(word));
         }
 
-        if (!word.matches("^[a-zA-Z\\s-]+$")) {
+        final String term = LookupTermNormalizer.normalize(word);
+        if (!term.matches("^[a-zA-Z\\s-]+$")) {
             return Mono.error(new InvalidWordException(word));
         }
 
         return webClient.get()
-                .uri("/page/definition/" + word.trim())
+                .uri("/page/definition/" + term)
                 .retrieve()
                 .onStatus(
                         HttpStatus.NOT_FOUND::equals,
@@ -79,7 +80,7 @@ public class DictionaryClient {
                         ))
                 )
                 .bodyToMono(WIKTIONARY_REFERENCE)
-                .map(response -> responseMapper.mapToDictionaryEntries(word, response))
+                .map(response -> responseMapper.mapToDictionaryEntries(term, response))
                 .onErrorMap(Exception.class, ex -> {
                     if (ex instanceof DictionaryApiException) {
                         return ex;

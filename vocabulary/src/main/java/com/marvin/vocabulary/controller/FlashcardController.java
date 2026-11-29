@@ -6,6 +6,7 @@ import com.generated.deepl.model.TargetLanguageText;
 import com.generated.deepl.model.TranslateText200ResponseTranslationsInner;
 import com.generated.deepl.model.TranslateTextRequest;
 import com.marvin.vocabulary.dictionaryapi.DictionaryClient;
+import com.marvin.vocabulary.dictionaryapi.LookupTermNormalizer;
 import com.marvin.vocabulary.dto.DictionaryEntry;
 import com.marvin.vocabulary.dto.Flashcard;
 import com.marvin.vocabulary.dto.Translation;
@@ -16,6 +17,7 @@ import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import com.marvin.vocabulary.model.FlashcardEntity;
 import com.marvin.vocabulary.service.FlashcardService;
+import com.marvin.vocabulary.service.GermanPlaceholderAbbreviator;
 import com.marvin.vocabulary.service.TranslationTextBuilder;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -368,8 +370,10 @@ public class FlashcardController {
                         return Flux.empty();
                     }
 
+                    final boolean abbreviate = TargetLanguageText.DE == targetLanguage && LookupTermNormalizer.containsPlaceholder(word);
                     return Flux.fromIterable(deepLTranslations)
-                            .map(deepLTranslation -> new Translation(deepLTranslation.getText()));
+                            .map(deepLTranslation -> new Translation(
+                                    abbreviate ? GermanPlaceholderAbbreviator.abbreviate(deepLTranslation.getText()) : deepLTranslation.getText()));
                 });
     }
 }
