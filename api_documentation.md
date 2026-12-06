@@ -239,6 +239,50 @@ curl -s http://localhost:9001/climate/readings | jq .
 
 **Description:** Queries the `sensor_data` InfluxDB bucket for the latest `°C` measurement matching the configured temperature `entity_id` (default `draussen_temperature`) and the latest `%` measurement matching the humidity `entity_id` (default `draussen_humidity`). Temperature and humidity are queried in parallel and merged into a single reading; a missing humidity record does not block the response. Returns an empty JSON array when no temperature data is available. The entity IDs are configurable via the `CLIMATE_OUTDOOR_ENTITY_ID` and `CLIMATE_OUTDOOR_HUMIDITY_ENTITY_ID` environment variables.
 
+### 6. DictionaryImportController
+
+Loads the preprocessed kaikki.org dictionary file (`dictionary-en-v1.jsonl.gz`, produced by `vocabulary/tools/kaikki-preprocess`) into the schema `dictionary`. The file path is configured via `vocabulary.dictionary.import.file` (environment variable `VOCABULARY_DICTIONARY_IMPORT_FILE`, default `/data/kaikki/dictionary-en-v1.jsonl.gz`).
+
+#### POST /vocabulary/dictionary/import
+
+Starts the import asynchronously (on `Schedulers.boundedElastic()`).
+
+**Query parameters:**
+- `force` (optional, default `false`): empties the dictionary tables (`TRUNCATE ... CASCADE`) inside the import transaction before loading. If the import fails, the old data stays untouched.
+
+**Responses:**
+- `202 Accepted`: import started; body is the current status.
+- `409 Conflict`: an import is already running, or the dictionary already contains data and `force` is not set.
+
+**Sample curl:**
+```bash
+curl -s -X POST "http://localhost:9001/vocabulary/dictionary/import?force=true" | jq .
+```
+
+**Description:** The whole load runs in a single transaction. The file is streamed line by line (`format_version` must be `1`, the header `word_count` must match the number of words, defective lines are skipped and counted, more than 0.1 % defective lines aborts the import). Rows are written with PostgreSQL `COPY` in batches; afterwards `dictionary.import_info` is filled and all tables are analyzed. The indexes are part of the Flyway migration `V1_6`. On any error nothing is kept.
+
+#### GET /vocabulary/dictionary/import
+
+Returns the status of the last import.
+
+**Response (200):**
+```json
+{
+  "state": "DONE",
+  "startedAt": "2026-12-06T10:32:35Z",
+  "finishedAt": "2026-12-06T10:33:17Z",
+  "wordsImported": 1395301,
+  "skippedLines": 0,
+  "error": null,
+  "formatVersion": 1,
+  "sourceSha256": "51fed1be...",
+  "generatedAt": "2026-12-06T10:17:07Z",
+  "headerWordCount": 1395301
+}
+```
+
+`state` is one of `IDLE` (nothing started since the application start), `RUNNING`, `DONE`, `FAILED` (see `error`).
+
 ## Reactive Programming
 
 All APIs are built with Spring WebFlux and Reactor, supporting non-blocking, asynchronous operations suitable for high-throughput scenarios.

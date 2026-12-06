@@ -8,6 +8,7 @@ version = '0.0.1-SNAPSHOT'
 dependencies {
     implementation project(':common')
     implementation project(':backup')
+    implementation 'org.postgresql:postgresql:42.7.2'
     implementation 'jakarta.validation:jakarta.validation-api'
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-csv'
     implementation 'org.hibernate.validator:hibernate-validator'
