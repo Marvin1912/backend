@@ -5,20 +5,17 @@ import com.marvin.vocabulary.exceptions.InvalidWordException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 class DictionaryClientTest {
 
     private DictionaryClient dictionaryClient;
-    private WiktionaryResponseMapper responseMapper;
-    private HtmlCleaner htmlCleaner;
 
     @BeforeEach
     void setUp() {
-        htmlCleaner = new HtmlCleaner();
-        responseMapper = new WiktionaryResponseMapper(htmlCleaner);
-        dictionaryClient = new DictionaryClient(responseMapper);
+        dictionaryClient = new DictionaryClient(Mockito.mock(DictionaryRepository.class));
     }
 
     @Test

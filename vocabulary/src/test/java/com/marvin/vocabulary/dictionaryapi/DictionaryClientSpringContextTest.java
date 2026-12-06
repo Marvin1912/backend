@@ -2,7 +2,9 @@ package com.marvin.vocabulary.dictionaryapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 /**
@@ -12,8 +14,10 @@ class DictionaryClientSpringContextTest {
 
     @Test
     void springShouldCreateDictionaryClientBean() {
-        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(
-                HtmlCleaner.class, WiktionaryResponseMapper.class, DictionaryClient.class)) {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(DataSource.class, () -> Mockito.mock(DataSource.class));
+            context.register(DictionaryRepository.class, DictionaryClient.class);
+            context.refresh();
             assertThat(context.getBean(DictionaryClient.class)).isNotNull();
         }
     }
