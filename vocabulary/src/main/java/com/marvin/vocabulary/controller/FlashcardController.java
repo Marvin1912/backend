@@ -11,9 +11,7 @@ import com.marvin.vocabulary.dto.DictionaryEntry;
 import com.marvin.vocabulary.dto.Flashcard;
 import com.marvin.vocabulary.dto.Translation;
 import com.marvin.vocabulary.exceptions.DictionaryApiException;
-import com.marvin.vocabulary.exceptions.DictionaryServiceUnavailableException;
 import com.marvin.vocabulary.exceptions.InvalidWordException;
-import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import com.marvin.vocabulary.model.FlashcardEntity;
 import com.marvin.vocabulary.service.FlashcardService;
@@ -210,30 +208,6 @@ public class FlashcardController {
                         "type", "INVALID_WORD",
                         "message", ex.getMessage(),
                         "word", ex.getWord()
-                )
-        );
-    }
-
-    @ExceptionHandler
-    public ResponseEntity<Map<String, String>> handleRateLimitExceededException(
-            RateLimitExceededException ex) {
-        log.warn("Rate limit exceeded");
-        return ResponseEntity.status(429).body(
-                Map.of(
-                        "type", "RATE_LIMIT_EXCEEDED",
-                        "message", ex.getMessage()
-                )
-        );
-    }
-
-    @ExceptionHandler
-    public ResponseEntity<Map<String, String>> handleDictionaryServiceUnavailableException(
-            DictionaryServiceUnavailableException ex) {
-        log.error("Dictionary service unavailable");
-        return ResponseEntity.status(503).body(
-                Map.of(
-                        "type", "SERVICE_UNAVAILABLE",
-                        "message", ex.getMessage()
                 )
         );
     }

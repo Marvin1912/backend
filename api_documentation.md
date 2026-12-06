@@ -283,6 +283,48 @@ Returns the status of the last import.
 
 `state` is one of `IDLE` (nothing started since the application start), `RUNNING`, `DONE`, `FAILED` (see `error`).
 
+### 7. FlashcardController: dictionary lookup
+
+Looks up English words in the local kaikki.org dictionary (schema `dictionary`, filled by the import above). There are no requests to wiktionary.org anymore.
+
+#### GET /vocabulary/words?word={word}
+#### GET /vocabulary/words/{word}
+
+**Response:** `200 OK` with a JSON array of dictionary entries, one entry per matching spelling (exact spelling first, then other capitalizations, e.g. `March` and `march`).
+
+```json
+[
+  {
+    "word": "house",
+    "phonetic": "/haʊ̯s/",
+    "phonetics": [{"text": "/haʊ̯s/", "audio": null, "sourceUrl": null, "license": null}],
+    "meanings": [
+      {
+        "partOfSpeech": "Noun",
+        "definitions": [{"definition": "A structure built or serving as an abode of human beings.", "example": "This is my house and my family's ancestral home.", "synonyms": [], "antonyms": []}],
+        "synonyms": [],
+        "antonyms": []
+      }
+    ],
+    "license": {"name": "CC BY-SA 4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/"},
+    "sourceUrls": ["https://en.wiktionary.org/wiki/house"],
+    "article": "a"
+  }
+]
+```
+
+- `meanings`: one per part of speech (`word_entry`), `partOfSpeech` with Wiktionary headings (`Noun`, `Verb`, `Adjective`, `Adverb`, `Preposition`, `Proper noun`, `Phrase`, `Prepositional phrase`, `Interjection`, `Pronoun`, `Conjunction`, `Determiner`, `Numeral`, `Article`, `Particle`, `Prefix`, `Suffix`, `Proverb`, `Contraction`, `Symbol`, `Letter`); unknown kaikki values get an upper-case first letter and `_` replaced by a space. Inflected forms are included (`houses` returns "plural of house").
+- `phonetic`: IPA of the first entry that has one; `phonetics`: all distinct IPA values.
+- `article`: `a`, `an` or `null` (only nouns).
+- The lookup term is normalized as before (placeholders such as `sb.`/`sth.` and a leading `to`/`a`/`an`/`the` are removed). A multi-word term without a match falls back to its first token.
+
+**Errors:** `400` for invalid input (only letters, spaces and hyphens), `404` (`WORD_NOT_FOUND`) if nothing is found, `500` (`DICTIONARY_DB_ERROR`) on database errors.
+
+**Sample curl:**
+```bash
+curl -s "http://localhost:9001/vocabulary/words?word=house" | jq .
+```
+
 ## Reactive Programming
 
 All APIs are built with Spring WebFlux and Reactor, supporting non-blocking, asynchronous operations suitable for high-throughput scenarios.
