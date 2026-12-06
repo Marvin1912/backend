@@ -13,10 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.GZIPInputStream;
+import org.springframework.stereotype.Component;
 
 /**
  * Reads and maps the lines of the preprocessed dictionary file (format version 1).
  */
+@Component
 public class DictionaryFileParser {
 
     static final int SUPPORTED_FORMAT_VERSION = 1;
