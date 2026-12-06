@@ -111,6 +111,15 @@ public class DictionaryImportService {
                 log.info("Dictionary import finished: {} words, {} skipped lines, {} s", words, status.skippedLines(),
                         (System.nanoTime() - startNanos) / 1_000_000_000L);
             }
+            vacuumQuietly();
+        }
+    }
+
+    private void vacuumQuietly() {
+        try {
+            store.vacuum();
+        } catch (RuntimeException e) {
+            log.warn("VACUUM after dictionary import failed, suggestions stay correct but slower until the next vacuum", e);
         }
     }
 
