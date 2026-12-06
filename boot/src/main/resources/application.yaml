@@ -49,6 +49,11 @@ influxdb:
   token: ${INFLUX_TOKEN:rmz5aaaKYSpgvXSO3C1UFZmXjvtpwI81b7hcMaMJJqOTjvgI82iNAbSsF7fpGIy2fduNDKACQ759cyaiECrulg==}
   org: ${INFLUX_ORG:wildfly_domain}
 
+vocabulary:
+  dictionary:
+    import:
+      file: ${VOCABULARY_DICTIONARY_IMPORT_FILE:/data/kaikki/dictionary-en-v1.jsonl.gz}
+
 salary:
   import:
     ibans: ${SALARY_IMPORT_IBANS:}
