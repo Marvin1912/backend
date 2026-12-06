@@ -303,7 +303,10 @@ Looks up English words in the local kaikki.org dictionary (schema `dictionary`, 
         "partOfSpeech": "Noun",
         "definitions": [{"definition": "A structure built or serving as an abode of human beings.", "example": "This is my house and my family's ancestral home.", "synonyms": [], "antonyms": []}],
         "synonyms": [],
-        "antonyms": []
+        "antonyms": [],
+        "translations": [
+          {"word": "Haus", "senseHint": "human abode", "tags": ["neuter"]}
+        ]
       }
     ],
     "license": {"name": "CC BY-SA 4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/"},
@@ -314,6 +317,7 @@ Looks up English words in the local kaikki.org dictionary (schema `dictionary`, 
 ```
 
 - `meanings`: one per part of speech (`word_entry`), `partOfSpeech` with Wiktionary headings (`Noun`, `Verb`, `Adjective`, `Adverb`, `Preposition`, `Proper noun`, `Phrase`, `Prepositional phrase`, `Interjection`, `Pronoun`, `Conjunction`, `Determiner`, `Numeral`, `Article`, `Particle`, `Prefix`, `Suffix`, `Proverb`, `Contraction`, `Symbol`, `Letter`); unknown kaikki values get an upper-case first letter and `_` replaced by a space. Inflected forms are included (`houses` returns "plural of house").
+- `translations` (per meaning): German translations from `dictionary.word_translation` of the matching entry (`german_word` as `word`, `sense_hint` as `senseHint`, `tags`, e.g. the gender), in ID order, i.e. the order of kaikki. The field is always present; it is an empty array if the dictionary has no German translation for the entry (e.g. `stupendous`). Group by `senseHint` to pick the fitting translation. If no meaning has translations, the client falls back to the DeepL endpoint `GET /vocabulary/flashcards/translations`, which is unchanged. The translations are loaded with one additional query (`entry_id = ANY(?)`) for all entries of the lookup, there is no cache (the table `vocabulary.translation_cache` is dropped by migration `V1_8`).
 - `phonetic`: IPA of the first entry that has one; `phonetics`: all distinct IPA values.
 - `article`: `a`, `an` or `null` (only nouns).
 - The lookup term is normalized as before (placeholders such as `sb.`/`sth.` and a leading `to`/`a`/`an`/`the` are removed). A multi-word term without a match falls back to its first token.

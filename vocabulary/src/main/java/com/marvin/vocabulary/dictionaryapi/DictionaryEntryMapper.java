@@ -3,6 +3,7 @@ package com.marvin.vocabulary.dictionaryapi;
 import com.marvin.vocabulary.dto.DictionaryEntry;
 import com.marvin.vocabulary.dto.License;
 import com.marvin.vocabulary.dto.Meaning;
+import com.marvin.vocabulary.dto.MeaningTranslation;
 import com.marvin.vocabulary.dto.Phonetic;
 import com.marvin.vocabulary.dto.Word;
 import java.net.URLEncoder;
@@ -52,6 +53,9 @@ final class DictionaryEntryMapper {
         final List<Word> definitions = entry.senses().stream()
                 .map(sense -> new Word(sense.gloss(), sense.example(), List.of(), List.of()))
                 .toList();
-        return new Meaning(PartOfSpeechMapper.toWiktionary(entry.pos()), definitions, List.of(), List.of());
+        final List<MeaningTranslation> translations = entry.translations().stream()
+                .map(translation -> new MeaningTranslation(translation.germanWord(), translation.senseHint(), translation.tags()))
+                .toList();
+        return new Meaning(PartOfSpeechMapper.toWiktionary(entry.pos()), definitions, List.of(), List.of(), translations);
     }
 }
