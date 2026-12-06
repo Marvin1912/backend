@@ -20,12 +20,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcDictionaryImportStore implements DictionaryImportStore {
 
-    static final List<String> INDEX_STATEMENTS = List.of(
-            "CREATE INDEX IF NOT EXISTS idx_dictionary_word_lower ON dictionary.word (lower(word) text_pattern_ops)",
-            "CREATE INDEX IF NOT EXISTS idx_dictionary_word_entry_word_id ON dictionary.word_entry (word_id)",
-            "CREATE INDEX IF NOT EXISTS idx_dictionary_word_sense_entry_id ON dictionary.word_sense (entry_id)",
-            "CREATE INDEX IF NOT EXISTS idx_dictionary_word_translation_entry_id ON dictionary.word_translation (entry_id)");
-
     static final List<String> ANALYZE_STATEMENTS = List.of(
             "ANALYZE dictionary.word", "ANALYZE dictionary.word_entry", "ANALYZE dictionary.word_sense",
             "ANALYZE dictionary.word_translation");
@@ -118,11 +112,6 @@ public class JdbcDictionaryImportStore implements DictionaryImportStore {
         @Override
         public void commit(final DictionaryFileMeta meta, final long wordCount) {
             try {
-                try (Statement statement = connection.createStatement()) {
-                    for (final String sql : INDEX_STATEMENTS) {
-                        statement.execute(sql);
-                    }
-                }
                 insertInfo(meta, wordCount);
                 try (Statement statement = connection.createStatement()) {
                     for (final String sql : ANALYZE_STATEMENTS) {

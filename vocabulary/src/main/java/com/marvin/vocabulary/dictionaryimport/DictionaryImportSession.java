@@ -13,7 +13,7 @@ public interface DictionaryImportSession extends AutoCloseable {
     void writeBatch(CopyBatch batch);
 
     /**
-     * Creates the indexes, stores the header info and commits.
+     * Stores the header info, analyzes the tables and commits.
      *
      * @param meta the file header
      * @param wordCount number of imported words

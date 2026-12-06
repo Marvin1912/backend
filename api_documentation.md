@@ -259,7 +259,7 @@ Starts the import asynchronously (on `Schedulers.boundedElastic()`).
 curl -s -X POST "http://localhost:9001/vocabulary/dictionary/import?force=true" | jq .
 ```
 
-**Description:** The whole load runs in a single transaction. The file is streamed line by line (`format_version` must be `1`, the header `word_count` must match the number of words, defective lines are skipped and counted, more than 0.1 % defective lines aborts the import). Rows are written with PostgreSQL `COPY` in batches; afterwards the search indexes are created, `dictionary.import_info` is filled and all tables are analyzed. On any error nothing is kept.
+**Description:** The whole load runs in a single transaction. The file is streamed line by line (`format_version` must be `1`, the header `word_count` must match the number of words, defective lines are skipped and counted, more than 0.1 % defective lines aborts the import). Rows are written with PostgreSQL `COPY` in batches; afterwards `dictionary.import_info` is filled and all tables are analyzed. The indexes are part of the Flyway migration `V1_6`. On any error nothing is kept.
 
 #### GET /vocabulary/dictionary/import
 

@@ -1,9 +1,10 @@
 -- kaikki.org-Woerterbuch (Befuellung ausschliesslich durch den Importjob, siehe DictionaryImportService).
 -- Eigenes Schema, damit es vom Backup ausgenommen werden kann.
 -- Primaerschluessel ohne Sequenz: der Import vergibt die IDs selbst, damit COPY die Fremdschluessel direkt schreiben kann.
--- Such-Indizes werden bewusst NICHT hier angelegt, sondern vom Import nach dem Laden.
+-- Indizes werden hier angelegt (nicht erst im Import): ein Re-Import ist nicht vorgesehen, der Mehraufwand beim
+-- einmaligen Laden ist daher vernachlaessigbar und das Schema bleibt vollstaendig in den Migrationen beschrieben.
 -- Schreibweise: `word` ist je Schreibweise getrennt (March und march sind verschiedene Woerter, wie in kaikki);
--- bewusst kein UNIQUE auf word, da das einen Index waehrend des Ladens braeuchte.
+-- kein UNIQUE auf word noetig, da jede Schreibweise in der vorverarbeiteten Datei genau einmal vorkommt.
 
 CREATE SCHEMA IF NOT EXISTS dictionary;
 
@@ -54,6 +55,12 @@ CREATE TABLE dictionary.word_translation
 );
 
 COMMENT ON TABLE dictionary.word_translation IS 'Nur deutsche Uebersetzungen; tags enthaelt z. B. das Genus';
+
+-- Suche nach Praefix (Autovervollstaendigung) und Fremdschluessel-Spalten
+CREATE INDEX idx_dictionary_word_lower ON dictionary.word (lower(word) text_pattern_ops);
+CREATE INDEX idx_dictionary_word_entry_word_id ON dictionary.word_entry (word_id);
+CREATE INDEX idx_dictionary_word_sense_entry_id ON dictionary.word_sense (entry_id);
+CREATE INDEX idx_dictionary_word_translation_entry_id ON dictionary.word_translation (entry_id);
 
 CREATE TABLE dictionary.import_info
 (
