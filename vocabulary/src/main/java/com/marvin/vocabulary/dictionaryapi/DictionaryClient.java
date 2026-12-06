@@ -1,44 +1,32 @@
 package com.marvin.vocabulary.dictionaryapi;
 
 import com.marvin.vocabulary.dto.DictionaryEntry;
-import com.marvin.vocabulary.exceptions.DictionaryApiException;
-import com.marvin.vocabulary.exceptions.DictionaryServiceUnavailableException;
 import com.marvin.vocabulary.exceptions.InvalidWordException;
-import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import java.util.List;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
-import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+/**
+ * Looks up words in the local kaikki dictionary.
+ */
 @Component
 public class DictionaryClient {
 
-    private static final ParameterizedTypeReference<Map<String, List<WiktionaryResponseMapper.WiktionaryDefinition>>>
-            WIKTIONARY_REFERENCE = new ParameterizedTypeReference<>() {
-    };
+    private final DictionaryRepository repository;
 
-    private final WebClient webClient;
-    private final WiktionaryResponseMapper responseMapper;
-
-    @Autowired
-    public DictionaryClient(WiktionaryResponseMapper responseMapper) {
-        this(responseMapper, WebClient.builder()
-                .baseUrl("https://en.wiktionary.org/api/rest_v1")
-                .build());
+    public DictionaryClient(final DictionaryRepository repository) {
+        this.repository = repository;
     }
 
-    DictionaryClient(WiktionaryResponseMapper responseMapper, WebClient webClient) {
-        this.responseMapper = responseMapper;
-        this.webClient = webClient;
-    }
-
-    public Mono<List<DictionaryEntry>> getWord(String word) {
+    /**
+     * Looks up a word, first with its normalized term and, for multi-word terms without a hit, with the first token.
+     *
+     * @param word the word or flashcard front
+     * @return the dictionary entries, an error if the word is invalid or not found
+     */
+    public Mono<List<DictionaryEntry>> getWord(final String word) {
         if (word == null || word.trim().isEmpty()) {
             return Mono.error(new InvalidWordException(word));
         }
@@ -48,67 +36,18 @@ public class DictionaryClient {
             return Mono.error(new InvalidWordException(word));
         }
 
+        return Mono.fromCallable(() -> lookup(term, word)).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private List<DictionaryEntry> lookup(final String term, final String word) {
+        List<LookupWord> found = repository.findByTerm(term);
         final String[] tokens = term.split("\\s+");
-        if (tokens.length <= 1) {
-            return fetch(term, word);
+        if (found.isEmpty() && tokens.length > 1) {
+            found = repository.findByTerm(tokens[0]);
         }
-        return fetch(term, word).onErrorResume(
-                WordNotFoundException.class,
-                original -> fetch(tokens[0], word).onErrorResume(WordNotFoundException.class, ignored -> Mono.error(original))
-        );
+        if (found.isEmpty()) {
+            throw new WordNotFoundException(word);
+        }
+        return DictionaryEntryMapper.map(found);
     }
-
-    private Mono<List<DictionaryEntry>> fetch(String term, String word) {
-        return webClient.get()
-                .uri("/page/definition/" + term)
-                .retrieve()
-                .onStatus(
-                        HttpStatus.NOT_FOUND::equals,
-                        response -> Mono.error(new WordNotFoundException(word))
-                )
-                .onStatus(
-                        HttpStatus.TOO_MANY_REQUESTS::equals,
-                        response -> Mono.error(new RateLimitExceededException())
-                )
-                .onStatus(
-                        HttpStatus.SERVICE_UNAVAILABLE::equals,
-                        response -> Mono.error(new DictionaryServiceUnavailableException())
-                )
-                .onStatus(
-                        HttpStatus.BAD_REQUEST::equals,
-                        response -> Mono.error(new InvalidWordException(word))
-                )
-                .onStatus(
-                        HttpStatusCode::is4xxClientError,
-                        response -> Mono.error(new DictionaryApiException(
-                                "Client error occurred while fetching dictionary entry for word: "
-                                        + word,
-                                response.statusCode().value(),
-                                "CLIENT_ERROR"
-                        ))
-                )
-                .onStatus(
-                        HttpStatusCode::is5xxServerError,
-                        response -> Mono.error(new DictionaryApiException(
-                                "Server error occurred while fetching dictionary entry for word: "
-                                        + word,
-                                response.statusCode().value(),
-                                "SERVER_ERROR"
-                        ))
-                )
-                .bodyToMono(WIKTIONARY_REFERENCE)
-                .map(response -> responseMapper.mapToDictionaryEntries(term, response))
-                .onErrorMap(Exception.class, ex -> {
-                    if (ex instanceof DictionaryApiException) {
-                        return ex;
-                    }
-                    return new DictionaryApiException(
-                            "Unexpected error occurred while fetching dictionary entry for word: "
-                                    + word,
-                            500,
-                            "UNEXPECTED_ERROR"
-                    );
-                });
-    }
-
 }

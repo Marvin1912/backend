@@ -2,11 +2,12 @@ package com.marvin.vocabulary.dictionaryapi;
 
 import com.marvin.vocabulary.exceptions.InvalidWordException;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import reactor.test.StepVerifier;
 
 class DictionaryClientPlaceholderTest {
 
-    private final DictionaryClient client = new DictionaryClient(new WiktionaryResponseMapper(new HtmlCleaner()));
+    private final DictionaryClient client = new DictionaryClient(Mockito.mock(DictionaryRepository.class));
 
     @Test
     void getWordShouldRejectInvalidTermAfterNormalizationUsingOriginalInMessage() {
