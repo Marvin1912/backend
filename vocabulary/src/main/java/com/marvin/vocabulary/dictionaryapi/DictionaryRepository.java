@@ -26,6 +26,9 @@ public class DictionaryRepository {
     private static final String SELECT_ENTRIES = "SELECT id, word_id, pos, ipa FROM dictionary.word_entry WHERE word_id = ANY(?) ORDER BY id";
     private static final String SELECT_SENSES = "SELECT entry_id, gloss, example FROM dictionary.word_sense WHERE entry_id = ANY(?) ORDER BY id";
 
+    private static final String SELECT_TRANSLATIONS = "SELECT entry_id, german_word, sense_hint, tags FROM dictionary.word_translation "
+            + "WHERE entry_id = ANY(?) ORDER BY id";
+
     private final DataSource dataSource;
 
     public DictionaryRepository(final DataSource dataSource) {
@@ -46,13 +49,16 @@ public class DictionaryRepository {
             }
             final Map<Long, List<Object[]>> entriesByWord = new LinkedHashMap<>();
             final Map<Long, List<LookupSense>> sensesByEntry = new LinkedHashMap<>();
+            final Map<Long, List<LookupTranslation>> translationsByEntry = new LinkedHashMap<>();
             loadEntries(connection, connection.createArrayOf("bigint", words.keySet().toArray()), entriesByWord);
             final List<Object> entryIds = new ArrayList<>();
             entriesByWord.values().forEach(list -> list.forEach(row -> entryIds.add(row[0])));
             if (!entryIds.isEmpty()) {
-                loadSenses(connection, connection.createArrayOf("bigint", entryIds.toArray()), sensesByEntry);
+                final Array entryIdArray = connection.createArrayOf("bigint", entryIds.toArray());
+                loadSenses(connection, entryIdArray, sensesByEntry);
+                loadTranslations(connection, entryIdArray, translationsByEntry);
             }
-            return assemble(words, entriesByWord, sensesByEntry);
+            return assemble(words, entriesByWord, sensesByEntry, translationsByEntry);
         } catch (SQLException e) {
             throw new DictionaryApiException("Woerterbuch-Abfrage fehlgeschlagen: " + e.getMessage(), e, 500, "DICTIONARY_DB_ERROR");
         }
@@ -97,13 +103,35 @@ public class DictionaryRepository {
         }
     }
 
+    private static void loadTranslations(final Connection connection, final Array entryIds,
+            final Map<Long, List<LookupTranslation>> target) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(SELECT_TRANSLATIONS)) {
+            ps.setArray(1, entryIds);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    target.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                            .add(new LookupTranslation(rs.getString(2), rs.getString(3), readTags(rs.getArray(4))));
+                }
+            }
+        }
+    }
+
+    private static List<String> readTags(final Array tags) throws SQLException {
+        if (tags == null) {
+            return List.of();
+        }
+        return List.of((String[]) tags.getArray());
+    }
+
     private static List<LookupWord> assemble(final Map<Long, String[]> words, final Map<Long, List<Object[]>> entriesByWord,
-            final Map<Long, List<LookupSense>> sensesByEntry) {
+            final Map<Long, List<LookupSense>> sensesByEntry, final Map<Long, List<LookupTranslation>> translationsByEntry) {
         final List<LookupWord> result = new ArrayList<>();
         words.forEach((id, data) -> {
             final List<LookupEntry> entries = new ArrayList<>();
             for (final Object[] row : entriesByWord.getOrDefault(id, List.of())) {
-                entries.add(new LookupEntry((String) row[1], (String) row[2], sensesByEntry.getOrDefault((Long) row[0], List.of())));
+                final Long entryId = (Long) row[0];
+                entries.add(new LookupEntry((String) row[1], (String) row[2], sensesByEntry.getOrDefault(entryId, List.of()),
+                        translationsByEntry.getOrDefault(entryId, List.of())));
             }
             result.add(new LookupWord(data[0], data[1], entries));
         });
