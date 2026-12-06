@@ -19,4 +19,10 @@ public interface DictionaryImportStore {
      * @return the session
      */
     DictionaryImportSession begin(boolean truncateFirst);
+
+    /**
+     * Updates the visibility map of {@code dictionary.word} so that the suggestion query can use index-only scans. Must run outside of a transaction, i.e.
+     * after the import session has been committed and closed.
+     */
+    void vacuum();
 }

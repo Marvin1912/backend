@@ -30,6 +30,8 @@ public class JdbcDictionaryImportStore implements DictionaryImportStore {
     private static final String COPY_SENSE = "COPY dictionary.word_sense (id, entry_id, gloss, example, tags) FROM STDIN";
     private static final String COPY_TRANSLATION = "COPY dictionary.word_translation (id, entry_id, german_word, sense_hint, tags) FROM STDIN";
 
+    private static final String VACUUM_WORD = "VACUUM dictionary.word";
+
     private static final String TRUNCATE = "TRUNCATE dictionary.word, dictionary.import_info CASCADE";
     private static final String INSERT_INFO = "INSERT INTO dictionary.import_info (id, format_version, source_sha256, generated_at, imported_at, "
             + "word_count) VALUES (1, ?, ?, ?, now(), ?)";
@@ -48,6 +50,15 @@ public class JdbcDictionaryImportStore implements DictionaryImportStore {
             return rs.next() && rs.getBoolean(1);
         } catch (SQLException e) {
             throw new DictionaryImportException("Pruefung auf vorhandene Woerterbuchdaten fehlgeschlagen: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void vacuum() {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute(VACUUM_WORD);
+        } catch (SQLException e) {
+            throw new DictionaryImportException("VACUUM fehlgeschlagen: " + e.getMessage(), e);
         }
     }
 

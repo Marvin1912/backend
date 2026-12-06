@@ -259,7 +259,7 @@ Starts the import asynchronously (on `Schedulers.boundedElastic()`).
 curl -s -X POST "http://localhost:9001/vocabulary/dictionary/import?force=true" | jq .
 ```
 
-**Description:** The whole load runs in a single transaction. The file is streamed line by line (`format_version` must be `1`, the header `word_count` must match the number of words, defective lines are skipped and counted, more than 0.1 % defective lines aborts the import). Rows are written with PostgreSQL `COPY` in batches; afterwards `dictionary.import_info` is filled and all tables are analyzed. The indexes are part of the Flyway migration `V1_6`. On any error nothing is kept.
+**Description:** The whole load runs in a single transaction. The file is streamed line by line (`format_version` must be `1`, the header `word_count` must match the number of words, defective lines are skipped and counted, more than 0.1 % defective lines aborts the import). Rows are written with PostgreSQL `COPY` in batches; afterwards `dictionary.import_info` is filled and all tables are analyzed. The indexes are part of the Flyway migrations `V1_6` and `V1_7`. After the commit (outside of the transaction) `VACUUM dictionary.word` runs so that the suggestion query can use index-only scans; a failing vacuum is only logged. On any error nothing is kept.
 
 #### GET /vocabulary/dictionary/import
 
@@ -324,6 +324,37 @@ Looks up English words in the local kaikki.org dictionary (schema `dictionary`, 
 ```bash
 curl -s "http://localhost:9001/vocabulary/words?word=house" | jq .
 ```
+
+### 8. WordSuggestionController
+
+Search suggestions from the local dictionary (schema `dictionary`, see `DictionaryImportController`) while typing an English word. The blocking JDBC query runs on `Schedulers.boundedElastic()`.
+
+#### GET /vocabulary/words/suggestions
+
+**Query parameters:**
+- `prefix` (required): the typed text. It is trimmed; matching is case-insensitive. Fewer than 2 characters (after trimming) return an empty array. Only letters, spaces, hyphens and apostrophes are allowed, otherwise `400`. `LIKE` wildcards are escaped.
+- `limit` (optional, default `10`): maximum number of results. Values above `25` are capped at `25`; values below `1` or non-numeric values return `400`.
+
+**Sample curl:**
+```bash
+curl -s "http://localhost:9001/vocabulary/words/suggestions?prefix=ho&limit=10" | jq .
+```
+
+**Response (200):**
+```json
+[
+  {"word": "house", "partsOfSpeech": ["noun", "verb"]},
+  {"word": "home", "partsOfSpeech": ["noun", "verb", "adj", "adv"]}
+]
+```
+
+`partsOfSpeech` are the raw kaikki parts of speech of the word (`dictionary.word_entry.pos`) without duplicates, in the order of the entries.
+
+**Responses:**
+- `200 OK`: ranked suggestions (possibly empty).
+- `400 Bad Request`: unsupported characters in `prefix`, or invalid `limit`.
+
+**Description:** Only words with `suggestable = true` whose lower-cased spelling starts with the prefix are returned. Ranking: an identical spelling (`word = prefix`, case-sensitive, so `ST` does not outrank `stone` for `st`) first, then `frequency` (descending, null last), then the translation count (`translation_count`; the choice is encapsulated in `SuggestionRankingCount.ACTIVE`, spike #298), `sense_count` (descending), word length and the word itself. The query is served by the partial covering index `idx_dictionary_word_suggest` (migration `V1_7`) as an index-only scan.
 
 ## Reactive Programming
 
