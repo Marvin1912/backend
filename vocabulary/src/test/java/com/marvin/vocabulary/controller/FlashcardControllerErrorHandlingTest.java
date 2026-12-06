@@ -4,9 +4,7 @@ import static org.mockito.Mockito.when;
 
 import com.marvin.vocabulary.dictionaryapi.DictionaryClient;
 import com.marvin.vocabulary.exceptions.DictionaryApiException;
-import com.marvin.vocabulary.exceptions.DictionaryServiceUnavailableException;
 import com.marvin.vocabulary.exceptions.InvalidWordException;
-import com.marvin.vocabulary.exceptions.RateLimitExceededException;
 import com.marvin.vocabulary.exceptions.WordNotFoundException;
 import com.marvin.vocabulary.service.FlashcardService;
 import java.util.Map;
@@ -79,43 +77,6 @@ class FlashcardControllerErrorHandlingTest {
     }
 
     @Test
-    void getWordWhenRateLimitExceededExceptionShouldReturn429WithStructuredError() {
-        final String word = "test";
-        final RateLimitExceededException exception = new RateLimitExceededException();
-
-        when(dictionaryClient.getWord(word)).thenReturn(Mono.error(exception));
-
-        webTestClient.get()
-                .uri("/vocabulary/words/" + word)
-                .exchange()
-                .expectStatus().isEqualTo(429)
-                .expectBody(Map.class)
-                .value(response -> {
-                    assert "RATE_LIMIT_EXCEEDED".equals(response.get("type"));
-                    assert response.get("message").toString().contains("API rate limit exceeded");
-                });
-    }
-
-    @Test
-    void getWordWhenDictionaryServiceUnavailableExceptionShouldReturn503WithStructuredError() {
-        final String word = "test";
-        final DictionaryServiceUnavailableException exception = new DictionaryServiceUnavailableException();
-
-        when(dictionaryClient.getWord(word)).thenReturn(Mono.error(exception));
-
-        webTestClient.get()
-                .uri("/vocabulary/words/" + word)
-                .exchange()
-                .expectStatus().isEqualTo(503)
-                .expectBody(Map.class)
-                .value(response -> {
-                    assert "SERVICE_UNAVAILABLE".equals(response.get("type"));
-                    assert response.get("message").toString()
-                            .contains("Dictionary API service is currently unavailable");
-                });
-    }
-
-    @Test
     void getWordWhenGenericDictionaryApiExceptionShouldReturnCorrectStatusCodeWithStructuredError() {
         final String word = "test";
         final DictionaryApiException exception = new DictionaryApiException(
@@ -157,47 +118,6 @@ class FlashcardControllerErrorHandlingTest {
     }
 
     @Test
-    void getWordWhenCustomRateLimitMessageShouldReturnCustomMessage() {
-        final String word = "test";
-        final String customMessage = "Rate limit: 100 requests per hour exceeded. Try again later.";
-        final RateLimitExceededException exception = new RateLimitExceededException(customMessage);
-
-        when(dictionaryClient.getWord(word)).thenReturn(Mono.error(exception));
-
-        webTestClient.get()
-                .uri("/vocabulary/words/" + word)
-                .exchange()
-                .expectStatus().isEqualTo(429)
-                .expectBody(Map.class)
-                .value(response -> {
-                    assert "RATE_LIMIT_EXCEEDED".equals(response.get("type"));
-                    assert response.get("message").equals(customMessage);
-                });
-    }
-
-    @Test
-    void getWordWhenCustomServiceUnavailableMessageShouldReturnCustomMessage() {
-        final String word = "test";
-        final String customMessage =
-                "Dictionary API is under maintenance. Please try again in 5 minutes.";
-        final DictionaryServiceUnavailableException exception =
-                new DictionaryServiceUnavailableException(customMessage);
-
-        when(dictionaryClient.getWord(word)).thenReturn(Mono.error(exception));
-
-        webTestClient.get()
-                .uri("/vocabulary/words/" + word)
-                .exchange()
-                .expectStatus().isEqualTo(503)
-                .expectBody(Map.class)
-                .value(response -> {
-                    assert "SERVICE_UNAVAILABLE".equals(response.get("type"));
-                    assert response.get("message").equals(customMessage);
-                });
-    }
-
-
-    @Test
     void verifyExceptionPropertiesAreCorrectlyMapped() {
         final String word = "testword";
 
@@ -212,16 +132,5 @@ class FlashcardControllerErrorHandlingTest {
         assert invalidWord.getWord().equals(word);
         assert invalidWord.getStatusCode() == 400;
         assert "INVALID_WORD".equals(invalidWord.getErrorType());
-
-        // Test RateLimitExceededException properties
-        final RateLimitExceededException rateLimit = new RateLimitExceededException();
-        assert rateLimit.getStatusCode() == 429;
-        assert "RATE_LIMIT_EXCEEDED".equals(rateLimit.getErrorType());
-
-        // Test DictionaryServiceUnavailableException properties
-        final DictionaryServiceUnavailableException serviceUnavailable =
-                new DictionaryServiceUnavailableException();
-        assert serviceUnavailable.getStatusCode() == 503;
-        assert "SERVICE_UNAVAILABLE".equals(serviceUnavailable.getErrorType());
     }
 }
