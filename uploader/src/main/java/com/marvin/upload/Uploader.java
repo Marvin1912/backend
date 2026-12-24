@@ -27,13 +27,13 @@ public class Uploader {
     private final boolean enabled;
     private final String costExportFolder;
     private final String parentFolderName;
-    private final GoogleDrive googleDrive;
+    private final DriveClient googleDrive;
 
     public Uploader(
         @Value("${uploader.enabled}") boolean enabled,
         @Value("${uploader.cost-export-folder}") String costExportFolder,
         @Value("${uploader.parent-folder-name}") String parentFolderName,
-        GoogleDrive googleDrive
+        DriveClient googleDrive
     ) {
         this.enabled = enabled;
         this.costExportFolder = costExportFolder;

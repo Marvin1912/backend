@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import reactor.core.publisher.Mono;
 public class MealEstimator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MealEstimator.class);
+    private static final String DEFAULT_BASE_URL = "https://api.anthropic.com";
     private static final String MODEL = "claude-sonnet-4-6";
     private static final int MAX_TOKENS = 1024;
     private static final String ESTIMATE_PROMPT = """
@@ -36,7 +38,7 @@ public class MealEstimator {
     private final ObjectMapper objectMapper;
 
     /**
-     * Creates a new MealEstimator.
+     * Creates a new MealEstimator using the default Anthropic API base URL.
      *
      * @param webClientBuilder the Spring WebClient builder
      * @param apiKey           the Anthropic API key (from {@code nutrition.claude.api-key})
@@ -44,10 +46,27 @@ public class MealEstimator {
      */
     public MealEstimator(
             WebClient.Builder webClientBuilder,
-            @Value("${nutrition.claude.api-key}") String apiKey,
+            String apiKey,
             ObjectMapper objectMapper) {
+        this(webClientBuilder, apiKey, objectMapper, DEFAULT_BASE_URL);
+    }
+
+    /**
+     * Creates a new MealEstimator.
+     *
+     * @param webClientBuilder the Spring WebClient builder
+     * @param apiKey           the Anthropic API key (from {@code nutrition.claude.api-key})
+     * @param objectMapper     Jackson mapper used to parse Claude's JSON response
+     * @param baseUrl          the Anthropic API base URL (from {@code nutrition.claude.base-url})
+     */
+    @Autowired
+    public MealEstimator(
+            WebClient.Builder webClientBuilder,
+            @Value("${nutrition.claude.api-key}") String apiKey,
+            ObjectMapper objectMapper,
+            @Value("${nutrition.claude.base-url:https://api.anthropic.com}") String baseUrl) {
         this.webClient = webClientBuilder
-                .baseUrl("https://api.anthropic.com")
+                .baseUrl(baseUrl)
                 .defaultHeader("x-api-key", apiKey)
                 .defaultHeader("anthropic-version", "2023-06-01")
                 .build();

@@ -29,6 +29,7 @@ import reactor.core.publisher.Flux;
 public class OpenWeatherMapClient {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenWeatherMapClient.class);
+    private static final String DEFAULT_BASE_URL = "https://api.openweathermap.org";
     private static final String FORECAST_PATH = "/data/2.5/forecast";
     private static final DateTimeFormatter DT_TXT_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
     private static final int MAX_FORECAST_DAYS = 3;
@@ -48,20 +49,30 @@ public class OpenWeatherMapClient {
      *                         sourced server-side from the {@code OPENWEATHERMAP_API_KEY} environment variable)
      * @param lat              the forecast location latitude (from {@code climate.openweathermap.lat})
      * @param lon              the forecast location longitude (from {@code climate.openweathermap.lon})
+     * @param baseUrl          the OpenWeatherMap API base URL (from {@code climate.openweathermap.base-url})
      */
     @Autowired
     public OpenWeatherMapClient(
             WebClient.Builder webClientBuilder,
             @Value("${climate.openweathermap.api-key:}") String apiKey,
             @Value("${climate.openweathermap.lat:52.5200}") double lat,
-            @Value("${climate.openweathermap.lon:13.4050}") double lon
+            @Value("${climate.openweathermap.lon:13.4050}") double lon,
+            @Value("${climate.openweathermap.base-url:" + DEFAULT_BASE_URL + "}") String baseUrl
     ) {
-        this(webClientBuilder, apiKey, lat, lon, Clock.systemDefaultZone());
+        this(webClientBuilder, apiKey, lat, lon, Clock.systemDefaultZone(), baseUrl);
+    }
+
+    OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon) {
+        this(webClientBuilder, apiKey, lat, lon, Clock.systemDefaultZone(), DEFAULT_BASE_URL);
     }
 
     OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon, Clock clock) {
+        this(webClientBuilder, apiKey, lat, lon, clock, DEFAULT_BASE_URL);
+    }
+
+    OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon, Clock clock, String baseUrl) {
         this.webClient = webClientBuilder
-                .baseUrl("https://api.openweathermap.org")
+                .baseUrl(baseUrl)
                 .build();
         this.apiKey = apiKey;
         this.lat = lat;

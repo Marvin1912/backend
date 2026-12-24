@@ -9,9 +9,9 @@ public class FileDeleter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FileDeleter.class);
 
-    private final GoogleDrive googleDrive;
+    private final DriveClient googleDrive;
 
-    public FileDeleter(GoogleDrive googleDrive) {
+    public FileDeleter(DriveClient googleDrive) {
         this.googleDrive = googleDrive;
     }
 

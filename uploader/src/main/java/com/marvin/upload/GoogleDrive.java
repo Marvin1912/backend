@@ -21,10 +21,12 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
-public class GoogleDrive {
+@ConditionalOnProperty(name = "uploader.drive.mode", havingValue = "google", matchIfMissing = true)
+public class GoogleDrive implements DriveClient {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GoogleDrive.class);
 
@@ -38,6 +40,7 @@ public class GoogleDrive {
         this.credentialsPath = credentialsPath;
     }
 
+    @Override
     public String getFileId(String folderName) throws GoogleDriveException {
         LOGGER.info("Trying to get file ID for {}!", folderName);
 
@@ -55,6 +58,7 @@ public class GoogleDrive {
         }
     }
 
+    @Override
     public void uploadFile(Path path, String parent) throws GoogleDriveException {
         LOGGER.info("Trying to upload file to {}/{} !", parent, path.getFileName());
 
@@ -67,6 +71,7 @@ public class GoogleDrive {
         }
     }
 
+    @Override
     public List<DriveFileInfo> listFiles(String folderId) throws GoogleDriveException {
         LOGGER.info("Listing files in folder: {}", folderId);
 
@@ -96,6 +101,7 @@ public class GoogleDrive {
         }
     }
 
+    @Override
     public List<DriveFileInfo> listFiles(String folderId, String mimeType) throws GoogleDriveException {
         LOGGER.info("Listing files in folder: {} with mimeType: {}", folderId, mimeType);
 
@@ -125,6 +131,7 @@ public class GoogleDrive {
         }
     }
 
+    @Override
     public void deleteFile(String fileId) throws GoogleDriveException {
         LOGGER.info("Trying to delete file with ID: {}", fileId);
 
