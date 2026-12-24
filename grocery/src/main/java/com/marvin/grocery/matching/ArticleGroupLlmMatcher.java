@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import reactor.core.publisher.Mono;
 public class ArticleGroupLlmMatcher {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ArticleGroupLlmMatcher.class);
+    private static final String DEFAULT_BASE_URL = "https://api.anthropic.com";
     private static final String MODEL = "claude-sonnet-4-6";
     private static final int MAX_TOKENS = 4096;
     private static final String PROMPT_HEADER = """
@@ -40,7 +42,7 @@ public class ArticleGroupLlmMatcher {
     private final ObjectMapper objectMapper;
 
     /**
-     * Creates a new ArticleGroupLlmMatcher.
+     * Creates a new ArticleGroupLlmMatcher using the default Anthropic API base URL.
      *
      * @param webClientBuilder the Spring WebClient builder
      * @param apiKey           the Anthropic API key (from {@code grocery.claude.api-key})
@@ -48,10 +50,27 @@ public class ArticleGroupLlmMatcher {
      */
     public ArticleGroupLlmMatcher(
             WebClient.Builder webClientBuilder,
-            @Value("${grocery.claude.api-key}") String apiKey,
+            String apiKey,
             ObjectMapper objectMapper) {
+        this(webClientBuilder, apiKey, objectMapper, DEFAULT_BASE_URL);
+    }
+
+    /**
+     * Creates a new ArticleGroupLlmMatcher.
+     *
+     * @param webClientBuilder the Spring WebClient builder
+     * @param apiKey           the Anthropic API key (from {@code grocery.claude.api-key})
+     * @param objectMapper     Jackson mapper used to parse Claude's JSON response
+     * @param baseUrl          the Anthropic API base URL (from {@code grocery.claude.base-url})
+     */
+    @Autowired
+    public ArticleGroupLlmMatcher(
+            WebClient.Builder webClientBuilder,
+            @Value("${grocery.claude.api-key}") String apiKey,
+            ObjectMapper objectMapper,
+            @Value("${grocery.claude.base-url:https://api.anthropic.com}") String baseUrl) {
         this.webClient = webClientBuilder
-                .baseUrl("https://api.anthropic.com")
+                .baseUrl(baseUrl)
                 .defaultHeader("x-api-key", apiKey)
                 .defaultHeader("anthropic-version", "2023-06-01")
                 .build();

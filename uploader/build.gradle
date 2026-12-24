@@ -3,4 +3,12 @@ version = '0.0.1-SNAPSHOT'
 
 dependencies {
     implementation group: 'com.google.apis', name: 'google-api-services-drive', version: 'v3-rev20230822-2.0.0'
+
+    // Test dependencies
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
