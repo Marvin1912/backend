@@ -1,0 +1,25 @@
+{
+  "name": "openfoodfacts-product-found",
+  "priority": 5,
+  "request": { "method": "GET", "urlPath": "/api/v2/product/4001234567890.json" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "code": "4001234567890",
+      "status": 1,
+      "product": {
+        "product_name": "Haferflocken Zart",
+        "brands": "Testmarke,Zweitmarke",
+        "serving_quantity": 40,
+        "nutriments": {
+          "energy-kcal_100g": 372,
+          "proteins_100g": 13.5,
+          "carbohydrates_100g": 58.7,
+          "fat_100g": 7,
+          "fiber_100g": 10
+        }
+      }
+    }
+  }
+}

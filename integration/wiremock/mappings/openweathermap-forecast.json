@@ -1,0 +1,11 @@
+{
+  "name": "openweathermap-forecast",
+  "priority": 5,
+  "request": { "method": "GET", "urlPath": "/data/2.5/forecast" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "bodyFileName": "openweathermap-forecast.json",
+    "transformers": ["response-template"]
+  }
+}

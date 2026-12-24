@@ -1,0 +1,10 @@
+{
+  "name": "deepl-translate",
+  "priority": 5,
+  "request": { "method": "POST", "urlPath": "/v2/translate" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "translations": [ { "detected_source_language": "EN", "text": "Hund" } ] }
+  }
+}

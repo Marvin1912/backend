@@ -1,0 +1,11 @@
+{
+  "name": "rss-feeds",
+  "priority": 5,
+  "request": { "method": "GET", "urlPathPattern": "/rss/[0-9]+\\.xml" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/rss+xml; charset=UTF-8" },
+    "bodyFileName": "rss-feed.xml",
+    "transformers": ["response-template"]
+  }
+}

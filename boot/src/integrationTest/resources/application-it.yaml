@@ -1,0 +1,49 @@
+# Profil "it": alle externen Systeme zeigen auf die lokale docker-compose-it.yaml-Umgebung (localhost).
+# Dateisystem-Pfade werden pro Testlauf in AbstractIntegrationTest per @DynamicPropertySource gesetzt.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:15435/costs
+    username: marvin
+    password: password
+
+influxdb:
+  url: http://localhost:18086
+  token: it-influx-admin-token
+  org: wildfly_domain
+
+grocery:
+  claude:
+    base-url: http://localhost:18089
+    api-key: it-dummy-key
+nutrition:
+  claude:
+    base-url: http://localhost:18089
+    api-key: it-dummy-key
+  openfoodfacts:
+    base-url: http://localhost:18089
+
+climate:
+  openweathermap:
+    base-url: http://localhost:18089
+    api-key: it-dummy-key
+  met-no:
+    base-url: http://localhost:18089
+    user-agent: backend-integration-test/1.0
+
+vocabulary:
+  deepl:
+    url: http://localhost:18089
+    api-key: it-dummy-key
+
+uploader:
+  enabled: false
+  drive:
+    mode: stub
+
+backup:
+  upload:
+    enabled: false
+
+# Der erste Abruf laeuft direkt nach dem Start (gegen WireMock), danach lange Zeit nicht mehr.
+rss:
+  poll-interval-ms: 86400000
