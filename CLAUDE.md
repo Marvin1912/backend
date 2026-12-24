@@ -96,6 +96,42 @@ The `importer/` directory exists but is not included as a Gradle module. It is o
   adapted to satisfy the tests, never the other way around.
 - **If a test genuinely needs to change, ask the user first** before modifying it.
 
+## Integration Tests
+
+Full-application tests (`@SpringBootTest`) in `boot/src/integrationTest` run against a local docker-compose stack with
+**zero outbound network connections**: external HTTP is answered by a WireMock container, Google Drive by the in-memory
+`StubDriveClient` (`uploader.drive.mode=stub`). They are **not** part of `test`/`check`/`build`.
+
+```bash
+# 1. Start the stack (own compose project name, never touches other containers)
+docker compose -p backend-it -f docker-compose-it.yaml up -d --wait
+
+# 2. Run the integration tests
+./gradlew :boot:integrationTest
+
+# 3. Stop the stack and delete its data
+docker compose -p backend-it -f docker-compose-it.yaml down -v
+```
+
+- **Services / host ports** (all bound to 127.0.0.1): PostgreSQL `15435` (db `costs`, user `marvin`/`password`),
+  InfluxDB `18086` (org `wildfly_domain`, token `it-influx-admin-token`, buckets `costs` and `sensor_data`),
+  WireMock `18089` (admin API under `/__admin`).
+- **Schema**: created by one-shot `flyway-*` containers (image pinned to the Flyway version managed by Spring Boot),
+  one per module, mirroring the settings of the module's `*FlywayConfig` (schema, history table, baseline). If you add
+  a module with its own Flyway config, add a matching `flyway-<module>` service to `docker-compose-it.yaml` and chain it
+  into the `depends_on` order. The `seed` service (`integration/seed/*.sql`) rewrites `it_news.feed_config` URLs to WireMock.
+- **Config**: `boot/src/integrationTest/resources/application-it.yaml` (profile `it`) points every external base URL to
+  `http://localhost:18089`. File-system paths are set per run in `AbstractIntegrationTest`.
+- **Adding a WireMock stub**: put a mapping JSON in `integration/wiremock/mappings/` (response bodies in
+  `integration/wiremock/__files/`; response templating is enabled via `"transformers": ["response-template"]`, e.g. for
+  dates relative to `now`) and restart WireMock (`docker compose -p backend-it -f docker-compose-it.yaml restart wiremock`).
+  Requests without a stub get HTTP 599 from the low-priority catch-all mapping and fail the running test
+  (`AbstractIntegrationTest` asserts that `/__admin/requests/unmatched` is empty after every test).
+- **Writing tests**: name classes `*IT`, extend `AbstractIntegrationTest` (shared Spring context, `webTestClient`,
+  `jdbcTemplate`, `resetWireMockJournal()`, `wireMockRequests(..)`, `truncateDataTables()`). `NoExternalUrlsIT` guards
+  that no configured URL points to a non-localhost host.
+- Checkstyle covers the source set: `./gradlew :boot:checkstyleIntegrationTest`.
+
 ## Agent Workflow
 
 - **All development tasks** must use the `java-developer` agent.

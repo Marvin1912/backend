@@ -1,0 +1,196 @@
+# Lokale Integrationstest-Umgebung (siehe CLAUDE.md, Abschnitt "Integration Tests").
+# Start:  docker compose -p backend-it -f docker-compose-it.yaml up -d --wait
+# Stopp:  docker compose -p backend-it -f docker-compose-it.yaml down -v
+name: backend-it
+
+x-flyway: &flyway
+  image: flyway/flyway:11.7.2
+  restart: "no"
+  environment: &flyway-env
+    FLYWAY_URL: jdbc:postgresql://postgres:5432/costs
+    FLYWAY_USER: marvin
+    FLYWAY_PASSWORD: password
+    FLYWAY_BASELINE_ON_MIGRATE: "true"
+    FLYWAY_CONNECT_RETRIES: "10"
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: marvin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: costs
+    ports:
+      - "127.0.0.1:15435:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marvin -d costs"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Die Flyway-Container spiegeln die FlywayConfig-Beans der Module (Schema, History-Tabelle, Baseline), damit
+  # die Flyway-Beans der Anwendung beim Start nur noch validieren und nichts mehr migrieren.
+  flyway-plants:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: plants
+      FLYWAY_TABLE: flyway_schema_history_plants
+    volumes:
+      - ./plants/src/main/resources/db/migration/plants:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flyway-it-news:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: it_news
+      FLYWAY_TABLE: flyway_schema_history_it_news
+    volumes:
+      - ./it-news/src/main/resources/db/migration/it-news:/flyway/sql:ro
+    depends_on:
+      flyway-plants:
+        condition: service_completed_successfully
+
+  flyway-vocabulary:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: vocabulary
+      FLYWAY_TABLE: flyway_schema_history_vocabulary
+    volumes:
+      - ./vocabulary/src/main/resources/db/migration/vocabulary:/flyway/sql:ro
+    depends_on:
+      flyway-it-news:
+        condition: service_completed_successfully
+
+  flyway-costs:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: finance
+    volumes:
+      - ./costs/src/main/resources/db/migration/costs:/flyway/sql:ro
+    depends_on:
+      flyway-vocabulary:
+        condition: service_completed_successfully
+
+  flyway-backup:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: exports
+      FLYWAY_BASELINE_VERSION: "1.1"
+    volumes:
+      - ./backup/src/main/resources/db/migration/exports:/flyway/sql:ro
+    depends_on:
+      flyway-costs:
+        condition: service_completed_successfully
+
+  flyway-images:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: images
+      FLYWAY_TABLE: flyway_schema_history_images
+    volumes:
+      - ./image-server/src/main/resources/db/migration/images:/flyway/sql:ro
+    depends_on:
+      flyway-backup:
+        condition: service_completed_successfully
+
+  flyway-mental-arithmetic:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: mental_arithmetic
+      FLYWAY_TABLE: flyway_schema_history_mental_arithmetic
+    volumes:
+      - ./mental-arithmetic/src/main/resources/db/migration/mental-arithmetic:/flyway/sql:ro
+    depends_on:
+      flyway-images:
+        condition: service_completed_successfully
+
+  flyway-grocery:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: grocery
+      FLYWAY_TABLE: flyway_schema_history_grocery
+    volumes:
+      - ./grocery/src/main/resources/db/migration/grocery:/flyway/sql:ro
+    depends_on:
+      flyway-mental-arithmetic:
+        condition: service_completed_successfully
+
+  flyway-nutrition:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: nutrition
+      FLYWAY_TABLE: flyway_schema_history_nutrition
+    volumes:
+      - ./nutrition/src/main/resources/db/migration/nutrition:/flyway/sql:ro
+    depends_on:
+      flyway-grocery:
+        condition: service_completed_successfully
+
+  # Biegt die per Migration eingespielten Feed-URLs auf WireMock um (die Anwendung laeuft auf dem Host).
+  seed:
+    image: postgres:15
+    restart: "no"
+    environment:
+      PGPASSWORD: password
+    volumes:
+      - ./integration/seed:/seed:ro
+    entrypoint:
+      - sh
+      - -c
+      - for f in /seed/*.sql; do psql -h postgres -U marvin -d costs -v ON_ERROR_STOP=1 -f "$$f" || exit 1; done
+    depends_on:
+      flyway-nutrition:
+        condition: service_completed_successfully
+
+  influxdb:
+    image: influxdb:2.7
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: adminadmin
+      DOCKER_INFLUXDB_INIT_ORG: wildfly_domain
+      DOCKER_INFLUXDB_INIT_BUCKET: costs
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: it-influx-admin-token
+    ports:
+      - "127.0.0.1:18086:8086"
+    volumes:
+      - ./integration/influx:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "influx ping && influx bucket list --token it-influx-admin-token --org wildfly_domain | grep -q sensor_data"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  wiremock:
+    image: wiremock/wiremock:3.13.1
+    command: ["--local-response-templating", "--verbose"]
+    ports:
+      - "127.0.0.1:18089:8080"
+    volumes:
+      - ./integration/wiremock/mappings:/home/wiremock/mappings:ro
+      - ./integration/wiremock/__files:/home/wiremock/__files:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/__admin/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

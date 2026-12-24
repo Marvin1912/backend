@@ -1,0 +1,10 @@
+{
+  "name": "openfoodfacts-product-not-found",
+  "priority": 8,
+  "request": { "method": "GET", "urlPathPattern": "/api/v2/product/[0-9]+\\.json" },
+  "response": {
+    "status": 404,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "status": 0, "status_verbose": "product not found" }
+  }
+}

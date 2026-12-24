@@ -1,0 +1,10 @@
+{
+  "name": "catch-all-unmatched",
+  "priority": 100,
+  "request": { "urlPattern": ".*" },
+  "response": {
+    "status": 599,
+    "headers": { "Content-Type": "text/plain" },
+    "body": "WireMock: no stub configured for this request. Add a mapping under integration/wiremock/mappings."
+  }
+}

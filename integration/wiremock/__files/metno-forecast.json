@@ -1,0 +1,20 @@
+{"type":"Feature","properties":{"meta":{"units":{"air_temperature":"celsius"}},"timeseries":[
+  {"time": "{{now offset='1 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 11.0, "air_pressure_at_sea_level": 1015.0, "dew_point_temperature": 7.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}},
+  {"time": "{{now offset='2 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 12.0, "air_pressure_at_sea_level": 1014.0, "dew_point_temperature": 8.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}},
+  {"time": "{{now offset='3 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 13.0, "air_pressure_at_sea_level": 1013.0, "dew_point_temperature": 9.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}},
+  {"time": "{{now offset='4 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 14.0, "air_pressure_at_sea_level": 1012.0, "dew_point_temperature": 10.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}},
+  {"time": "{{now offset='5 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 15.0, "air_pressure_at_sea_level": 1011.0, "dew_point_temperature": 11.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}},
+  {"time": "{{now offset='6 hours' format="yyyy-MM-dd'T'HH:00:00'Z'"}}",
+   "data": {"instant": {"details": {"air_temperature": 16.0, "air_pressure_at_sea_level": 1010.0, "dew_point_temperature": 12.0, "relative_humidity": 72.0, "wind_speed": 3.1}},
+            "next_1_hours": {"summary": {"symbol_code": "cloudy"}}}}
+]}}

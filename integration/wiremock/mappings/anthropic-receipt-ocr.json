@@ -1,0 +1,23 @@
+{
+  "name": "anthropic-receipt-ocr",
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages",
+    "bodyPatterns": [ { "contains": "German grocery receipt" } ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "id": "msg_01ITStubreceipt-ocr",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-sonnet-4-6",
+      "content": [ { "type": "text", "text": "Bio Vollmilch 1L  1.19  2  2.38\nBananen  1.99  1  1.99\n24.12.2026" } ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": { "input_tokens": 100, "output_tokens": 50 }
+    }
+  }
+}

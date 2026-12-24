@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Integrationstest-Feed {{request.path}}</title>
+    <link>http://localhost:18089{{request.path}}</link>
+    <description>Statischer Feed fuer Integrationstests</description>
+    <item>
+      <title>Testartikel eins</title>
+      <link>http://localhost:18089/articles{{request.path}}/1</link>
+      <description>&lt;p&gt;Erster Testartikel&lt;/p&gt;</description>
+      <pubDate>{{now offset='-1 hours' format='EEE, dd MMM yyyy HH:mm:ss Z'}}</pubDate>
+    </item>
+    <item>
+      <title>Testartikel zwei</title>
+      <link>http://localhost:18089/articles{{request.path}}/2</link>
+      <description>Zweiter Testartikel</description>
+      <pubDate>{{now offset='-2 hours' format='EEE, dd MMM yyyy HH:mm:ss Z'}}</pubDate>
+    </item>
+  </channel>
+</rss>

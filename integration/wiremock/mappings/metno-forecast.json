@@ -1,0 +1,11 @@
+{
+  "name": "metno-forecast",
+  "priority": 5,
+  "request": { "method": "GET", "urlPath": "/weatherapi/locationforecast/2.0/complete" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "bodyFileName": "metno-forecast.json",
+    "transformers": ["response-template"]
+  }
+}
