@@ -55,7 +55,11 @@ public class PlantService {
 
     @Transactional
     public long createPlant(PlantDTO plantDto, String imageUuid) {
-        return plantRepository.save(plantMapper.toPlant(plantDto, imageUuid)).getId();
+        final Plant plant = plantMapper.toPlant(plantDto, imageUuid);
+        if (plant.getLastWateredDate() != null && plant.getWateringFrequency() != null) {
+            waterPlant(plant, plant.getLastWateredDate());
+        }
+        return plantRepository.save(plant).getId();
     }
 
     public PlantDTO getPlant(long id) {
