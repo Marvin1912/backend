@@ -57,3 +57,10 @@ camt:
   import:
     file:
       stable-interval: 1s
+
+# @SpringBootTest schaltet den Metrik-Export ab; PlantDueSignalsIT liest die Signale ueber /actuator/prometheus.
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: true
