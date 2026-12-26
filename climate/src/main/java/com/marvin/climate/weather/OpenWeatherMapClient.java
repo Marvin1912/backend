@@ -4,9 +4,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +27,8 @@ import reactor.core.publisher.Flux;
  * Client for the OpenWeatherMap 5-day/3-hour forecast API. Fetches the raw forecast time series
  * server-side (the API key never reaches the frontend) and aggregates it into one representative
  * entry per day - the entry closest to midday - for up to the next three days.
+ * OpenWeatherMap delivers UTC; all returned dates and times, and the grouping by day, are local time
+ * of the configured zone.
  */
 @Component
 public class OpenWeatherMapClient {
@@ -40,6 +45,7 @@ public class OpenWeatherMapClient {
     private final double lat;
     private final double lon;
     private final Clock clock;
+    private final ZoneId zone;
 
     /**
      * Creates a new OpenWeatherMapClient.
@@ -50,6 +56,7 @@ public class OpenWeatherMapClient {
      * @param lat              the forecast location latitude (from {@code climate.openweathermap.lat})
      * @param lon              the forecast location longitude (from {@code climate.openweathermap.lon})
      * @param baseUrl          the OpenWeatherMap API base URL (from {@code climate.openweathermap.base-url})
+     * @param zone             the zone of the returned local times (from {@code climate.forecast.time-zone})
      */
     @Autowired
     public OpenWeatherMapClient(
@@ -57,9 +64,10 @@ public class OpenWeatherMapClient {
             @Value("${climate.openweathermap.api-key:}") String apiKey,
             @Value("${climate.openweathermap.lat:52.5200}") double lat,
             @Value("${climate.openweathermap.lon:13.4050}") double lon,
-            @Value("${climate.openweathermap.base-url:" + DEFAULT_BASE_URL + "}") String baseUrl
+            @Value("${climate.openweathermap.base-url:" + DEFAULT_BASE_URL + "}") String baseUrl,
+            @Value("${climate.forecast.time-zone:Europe/Berlin}") ZoneId zone
     ) {
-        this(webClientBuilder, apiKey, lat, lon, Clock.systemDefaultZone(), baseUrl);
+        this(webClientBuilder, apiKey, lat, lon, Clock.systemDefaultZone(), baseUrl, zone);
     }
 
     OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon) {
@@ -71,6 +79,11 @@ public class OpenWeatherMapClient {
     }
 
     OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon, Clock clock, String baseUrl) {
+        this(webClientBuilder, apiKey, lat, lon, clock, baseUrl, ZoneOffset.UTC);
+    }
+
+    OpenWeatherMapClient(WebClient.Builder webClientBuilder, String apiKey, double lat, double lon, Clock clock, String baseUrl,
+            ZoneId zone) {
         this.webClient = webClientBuilder
                 .baseUrl(baseUrl)
                 .build();
@@ -78,6 +91,7 @@ public class OpenWeatherMapClient {
         this.lat = lat;
         this.lon = lon;
         this.clock = clock;
+        this.zone = zone;
     }
 
     /**
@@ -129,7 +143,7 @@ public class OpenWeatherMapClient {
         final Map<LocalDate, LocalDateTime> bestTimeByDay = new LinkedHashMap<>();
         final Map<LocalDate, ForecastEntry> bestEntryByDay = new LinkedHashMap<>();
         for (final ForecastEntry entry : response.list()) {
-            final LocalDateTime dateTime = LocalDateTime.parse(entry.dtTxt(), DT_TXT_FORMATTER);
+            final LocalDateTime dateTime = LocalDateTime.ofInstant(toInstant(entry), zone);
             final LocalDate date = dateTime.toLocalDate();
             final LocalDateTime currentBest = bestTimeByDay.get(date);
             if (currentBest == null || isCloserToMidday(dateTime, currentBest)) {
@@ -156,14 +170,18 @@ public class OpenWeatherMapClient {
             return List.of();
         }
 
-        final LocalDateTime now = LocalDateTime.now(clock);
+        final Instant now = clock.instant();
         return response.list().stream()
-                .map(entry -> Map.entry(LocalDateTime.parse(entry.dtTxt(), DT_TXT_FORMATTER), entry))
-                .filter(dateTimeEntry -> dateTimeEntry.getKey().isAfter(now))
+                .map(entry -> Map.entry(toInstant(entry), entry))
+                .filter(timeEntry -> timeEntry.getKey().isAfter(now))
                 .sorted(Map.Entry.comparingByKey())
                 .limit(NEXT_HOURS_COUNT)
-                .map(dateTimeEntry -> toHourlyForecast(dateTimeEntry.getKey(), dateTimeEntry.getValue()))
+                .map(timeEntry -> toHourlyForecast(LocalDateTime.ofInstant(timeEntry.getKey(), zone), timeEntry.getValue()))
                 .toList();
+    }
+
+    private static Instant toInstant(final ForecastEntry entry) {
+        return LocalDateTime.parse(entry.dtTxt(), DT_TXT_FORMATTER).toInstant(ZoneOffset.UTC);
     }
 
     private WeatherForecast toWeatherForecast(final LocalDate date, final ForecastEntry entry) {
