@@ -32,6 +32,10 @@
          call sites compiling is what checkstyle now sees and flags. -->
     <suppress checks="ParameterNumber" files=".*HourlyWeatherForecast\.java"/>
 
+    <!-- BookingEntryDTO's secondary constructor without bank reference keeps the existing 10-arg call sites
+         compiling, like the ones above. -->
+    <suppress checks="ParameterNumber" files=".*BookingEntryDTO\.java"/>
+
     <!-- Suppress specific rules for utility classes -->
     <suppress checks="Javadoc" files=".*Util\.java"/>
     <suppress checks="MagicNumber" files=".*Util\.java"/>
