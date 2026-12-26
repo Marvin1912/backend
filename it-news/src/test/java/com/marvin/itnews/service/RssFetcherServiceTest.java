@@ -62,8 +62,8 @@ class RssFetcherServiceTest {
     }
 
     @Test
-    void shouldSaveArticlePublishedWithinOneMonth() {
-        final Date recentDate = toDate(LocalDateTime.now().minusDays(10));
+    void shouldSaveArticlePublishedWithinOneWeek() {
+        final Date recentDate = toDate(LocalDateTime.now().minusWeeks(1).plusMinutes(1));
         final SyndFeed feed = buildFeed(List.of(buildEntry(ARTICLE_LINK, recentDate)));
 
         when(feedConfigRepository.findByActiveTrue()).thenReturn(List.of(feedConfig));
@@ -76,6 +76,21 @@ class RssFetcherServiceTest {
         final ArgumentCaptor<Article> captor = ArgumentCaptor.forClass(Article.class);
         verify(articleRepository).save(captor.capture());
         assertThat(captor.getValue().getLink()).isEqualTo(ARTICLE_LINK);
+    }
+
+    @Test
+    void shouldNotSaveArticlePublishedJustOverOneWeekAgo() {
+        final Date borderDate = toDate(LocalDateTime.now().minusWeeks(1).minusMinutes(1));
+        final SyndFeed feed = buildFeed(List.of(buildEntry(ARTICLE_LINK, borderDate)));
+
+        when(feedConfigRepository.findByActiveTrue()).thenReturn(List.of(feedConfig));
+        when(articleRepository.existsByLink(ARTICLE_LINK)).thenReturn(false);
+
+        stubHttpClientToReturn(feed);
+
+        service.fetchAllFeeds();
+
+        verify(articleRepository, never()).save(any());
     }
 
     @Test

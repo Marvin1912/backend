@@ -36,6 +36,9 @@ subprojects {
 	apply plugin: 'io.spring.dependency-management'
 	apply plugin: 'io.freefair.lombok'
 
+	// Overrides the version managed by the Spring Boot BOM: Docker 29 needs Testcontainers 1.21.4 or newer
+	ext['testcontainers.version'] = '1.21.4'
+
 	dependencyManagement {
 		imports {
 			mavenBom SpringBootPlugin.BOM_COORDINATES

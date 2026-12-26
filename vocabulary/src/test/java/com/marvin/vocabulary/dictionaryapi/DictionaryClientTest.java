@@ -115,9 +115,9 @@ class DictionaryClientTest {
         // Test that valid patterns don't immediately throw validation errors
         // Note: These might still fail at the API call level, but not due to validation
         final String[] validWords = {
-                "hello",
-                "world",
-                "test"
+            "hello",
+            "world",
+            "test"
         };
 
         for (final String word : validWords) {
@@ -134,19 +134,19 @@ class DictionaryClientTest {
     @Test
     void validationShouldRejectInvalidWordPatterns() {
         final String[] invalidWords = {
-                "hello123",
-                "test@word",
-                "word#hash",
-                "123456",
-                "hello!",
-                "test.word",
-                "word$sign",
-                "",
-                "   ",
-                null,
-                "word@domain.com",
-                "test&case",
-                "hello%world"
+            "hello123",
+            "test@word",
+            "word#hash",
+            "123456",
+            "hello!",
+            "test.word",
+            "word$sign",
+            "",
+            "   ",
+            null,
+            "word@domain.com",
+            "test&case",
+            "hello%world"
         };
 
         for (final String word : invalidWords) {

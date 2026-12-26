@@ -26,12 +26,12 @@ public class SyncRunController {
     @PostMapping("/sync-runs")
     public Mono<ResponseEntity<Void>> recordSyncRun(@RequestBody AnkiSyncRunRequest request) {
         return Mono.fromRunnable(() -> {
-            BackupRunEntity entity = new BackupRunEntity();
+            final BackupRunEntity entity = new BackupRunEntity();
             entity.setFileName(ANKI_SYNC_FILE_NAME);
             entity.setStatus(request.status());
 
-            long durationMs = request.durationMs() != null ? request.durationMs() : 0L;
-            LocalDateTime finishedAt = LocalDateTime.now();
+            final long durationMs = request.durationMs() != null ? request.durationMs() : 0L;
+            final LocalDateTime finishedAt = LocalDateTime.now();
             entity.setFinishedAt(finishedAt);
             entity.setStartedAt(finishedAt.minus(Duration.ofMillis(durationMs)));
             entity.setDurationMs(durationMs);

@@ -2,6 +2,7 @@ package com.marvin.nutrition.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.marvin.nutrition.configuration.FlywayConfig;
 import com.marvin.nutrition.entity.FoodEntity;
 import com.marvin.nutrition.entity.FoodSource;
 import com.marvin.nutrition.entity.MealPlanEntity;
@@ -20,8 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -32,8 +35,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * referential-integrity check (issue #225).
  */
 @DataJpaTest
+@Import(FlywayConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
+// The migrations seed a meal plan; each test starts without it (deleted inside the rolled-back test transaction).
+@Sql(statements = "DELETE FROM nutrition.meal_plan")
 class MealPlanRepositoryTest {
 
     @Container

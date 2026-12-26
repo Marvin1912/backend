@@ -2,6 +2,7 @@ package com.marvin.grocery.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.marvin.grocery.configuration.FlywayConfig;
 import com.marvin.grocery.entity.ArticleEntity;
 import com.marvin.grocery.entity.ArticleGroupEntity;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -20,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * decouples articles from a group without deleting them, mirroring the codebase's Flyway migrations.
  */
 @DataJpaTest
+@Import(FlywayConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
 class ArticleGroupDetachmentTest {

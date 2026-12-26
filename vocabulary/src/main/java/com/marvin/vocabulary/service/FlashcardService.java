@@ -99,25 +99,25 @@ public class FlashcardService {
      */
     @Transactional
     public FlashcardEntity save(Flashcard flashcard) {
-        DeckEntity deck = getDeckOrThrow(flashcard.deckId());
-        DeckEntity reverseDeck = getOrCreateReverseDeck(deck);
+        final DeckEntity deck = getDeckOrThrow(flashcard.deckId());
+        final DeckEntity reverseDeck = getOrCreateReverseDeck(deck);
 
-        FlashcardEntity original = new FlashcardEntity();
+        final FlashcardEntity original = new FlashcardEntity();
         original.setDeck(deck);
         original.setAnkiId(flashcard.ankiId());
         original.setFront(flashcard.front());
         original.setBack(flashcard.back());
         original.setDescription(flashcard.description());
         original.setUpdated(flashcard.updated());
-        FlashcardEntity savedOriginal = flashcardRepository.save(original);
+        final FlashcardEntity savedOriginal = flashcardRepository.save(original);
 
-        FlashcardEntity reverse = new FlashcardEntity();
+        final FlashcardEntity reverse = new FlashcardEntity();
         reverse.setDeck(reverseDeck);
         reverse.setFront(flashcard.back());
         reverse.setBack(flashcard.front());
         reverse.setDescription(flashcard.description());
         reverse.setUpdated(flashcard.updated());
-        FlashcardEntity savedReverse = flashcardRepository.save(reverse);
+        final FlashcardEntity savedReverse = flashcardRepository.save(reverse);
 
         savedOriginal.setReverseFlashcard(savedReverse);
         savedReverse.setReverseFlashcard(savedOriginal);
@@ -136,8 +136,8 @@ public class FlashcardService {
         flashcardRepository.findById(flashcard.id())
                 .ifPresentOrElse(
                         f -> {
-                            DeckEntity deck = getDeckOrThrow(flashcard.deckId());
-                            DeckEntity reverseDeck = getOrCreateReverseDeck(deck);
+                            final DeckEntity deck = getDeckOrThrow(flashcard.deckId());
+                            final DeckEntity reverseDeck = getOrCreateReverseDeck(deck);
                             f.setDeck(deck);
                             f.setFront(flashcard.front());
                             f.setBack(flashcard.back());
@@ -154,7 +154,7 @@ public class FlashcardService {
                             reverse.setBack(flashcard.front());
                             reverse.setDescription(flashcard.description());
                             reverse.setUpdated(flashcard.updated());
-                            FlashcardEntity savedReverse = flashcardRepository.save(reverse);
+                            final FlashcardEntity savedReverse = flashcardRepository.save(reverse);
                             f.setReverseFlashcard(savedReverse);
                             savedReverse.setReverseFlashcard(f);
                             flashcardRepository.save(savedReverse);
@@ -163,7 +163,7 @@ public class FlashcardService {
                             throw new IllegalArgumentException(
                                     "No flashcard found with id: " + flashcard.id());
                         }
-                );
+            );
         return flashcard.id();
     }
 
@@ -239,8 +239,8 @@ public class FlashcardService {
             return deck.getReverseDeck();
         }
 
-        String reverseName = deck.getName() + "_reversed";
-        DeckEntity reverseDeck = findOrCreateDeckByName(reverseName);
+        final String reverseName = deck.getName() + "_reversed";
+        final DeckEntity reverseDeck = findOrCreateDeckByName(reverseName);
         deck.setReverseDeck(reverseDeck);
         reverseDeck.setReverseDeck(deck);
         deckRepository.save(deck);
@@ -251,7 +251,7 @@ public class FlashcardService {
     private DeckEntity findOrCreateDeckByName(String name) {
         return deckRepository.findByName(name)
                 .orElseGet(() -> {
-                    DeckEntity entity = new DeckEntity();
+                    final DeckEntity entity = new DeckEntity();
                     entity.setName(name);
                     try {
                         return deckRepository.save(entity);

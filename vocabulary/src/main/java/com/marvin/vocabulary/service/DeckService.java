@@ -25,14 +25,14 @@ public class DeckService {
     }
 
     public DeckEntity create(Deck deck) {
-        DeckEntity entity = new DeckEntity();
+        final DeckEntity entity = new DeckEntity();
         entity.setName(deck.name());
         return deckRepository.save(entity);
     }
 
     @Transactional
     public DeckEntity update(Deck deck) {
-        DeckEntity deckEntity = deckRepository.findById(deck.id()).orElseThrow();
+        final DeckEntity deckEntity = deckRepository.findById(deck.id()).orElseThrow();
         deckEntity.setName(deck.name());
         return deckRepository.save(deckEntity);
     }
