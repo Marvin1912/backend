@@ -71,23 +71,23 @@ public class MonthlyCostImportService implements ImportService<MonthlyCostDTO> {
 
     @Override
     public void importData(InfluxWriteConfig config, MonthlyCostDTO monthlyCost) {
-        final Optional<MonthlyCostEntity> persistedStateList = monthlyCostRepository.findByCostDate(
+        final Optional<MonthlyCostEntity> persistedState = monthlyCostRepository.findByCostDate(
                 monthlyCost.costDate());
-        if (persistedStateList.isEmpty()) {
-            final MonthlyCostEntity monthlyCostEntity = new MonthlyCostEntity(
-                    monthlyCost.costDate(), monthlyCost.value());
-            monthlyCostRepository.save(monthlyCostEntity);
+        BigDecimal value = monthlyCost.value();
+        if (persistedState.isEmpty()) {
+            monthlyCostRepository.save(new MonthlyCostEntity(monthlyCost.costDate(), value));
         } else {
-            final BigDecimal newValue = monthlyCost.value();
-            final MonthlyCostEntity persistedState = persistedStateList.get();
-            final BigDecimal persistedValue = persistedState.getValue();
-            if (newValue.compareTo(persistedValue) > 0) {
-                LOGGER.info("Updated value of {}!", persistedState.getCostDate());
-                persistedState.setValue(newValue);
-                monthlyCostRepository.save(persistedState);
+            final MonthlyCostEntity entity = persistedState.get();
+            if (value.compareTo(entity.getValue()) > 0) {
+                LOGGER.info("Updated value of {}!", entity.getCostDate());
+                entity.setValue(value);
+                monthlyCostRepository.save(entity);
+            } else {
+                value = entity.getValue();
             }
         }
-        monthlyCostImport.importCost(monthlyCost);
+        final MonthlyCostDTO persisted = new MonthlyCostDTO(monthlyCost.costDate(), value);
+        AfterCommit.run(() -> monthlyCostImport.importCost(persisted));
     }
 
 }

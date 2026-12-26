@@ -57,14 +57,14 @@ public class SalaryImportService implements ImportService<SalaryDTO> {
 
     @Override
     public void importData(InfluxWriteConfig config, SalaryDTO salary) {
-        final Optional<SalaryEntity> persistedStateList = salaryRepository.findBySalaryDate(
+        final Optional<SalaryEntity> persistedState = salaryRepository.findBySalaryDate(
                 salary.salaryDate());
-        if (persistedStateList.isEmpty()) {
-            final SalaryEntity salaryEntity = new SalaryEntity(salary.salaryDate(),
-                    salary.value());
-            salaryRepository.save(salaryEntity);
+        if (persistedState.isEmpty()) {
+            salaryRepository.save(new SalaryEntity(salary.salaryDate(), salary.value()));
         }
-        salaryImport.importCost(salary);
+        final SalaryDTO persisted = new SalaryDTO(salary.salaryDate(),
+                persistedState.map(SalaryEntity::getValue).orElse(salary.value()));
+        AfterCommit.run(() -> salaryImport.importCost(persisted));
     }
 
 }

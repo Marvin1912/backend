@@ -83,25 +83,28 @@ public class DailyCostImportService implements ImportService<DailyCostDTO> {
     @Override
     @Transactional
     public void importData(InfluxWriteConfig config, DailyCostDTO dailyCost) {
+        final DailyCostDTO persisted = persist(dailyCost);
+        AfterCommit.run(() -> dailyCostImport.importCost(persisted));
+    }
+
+    private DailyCostDTO persist(DailyCostDTO dailyCost) {
         final String description = shorten(dailyCost.description());
-        dailyCostRepository
+        final DailyCostEntity entity = dailyCostRepository
                 .findByCostDateOrderByValueDesc(dailyCost.costDate())
                 .stream()
                 .findFirst()
-                .ifPresentOrElse(
-                        persistedState -> updateIfNecessary(persistedState, dailyCost.value(), description),
-                        () -> dailyCostRepository.save(
-                                new DailyCostEntity(dailyCost.costDate(), dailyCost.value(), description)));
-        dailyCostImport.importCost(dailyCost);
-    }
-
-    private void updateIfNecessary(DailyCostEntity persistedState, BigDecimal newValue, String description) {
-        if (newValue.compareTo(persistedState.getValue()) > 0) {
-            LOGGER.info("Updated value of {}!", persistedState.getCostDate());
-            persistedState.setValue(newValue);
-            persistedState.setDescription(description);
-            dailyCostRepository.save(persistedState);
+                .orElse(null);
+        if (entity == null) {
+            dailyCostRepository.save(new DailyCostEntity(dailyCost.costDate(), dailyCost.value(), description));
+            return new DailyCostDTO(dailyCost.costDate(), dailyCost.value(), description);
         }
+        if (dailyCost.value().compareTo(entity.getValue()) > 0) {
+            LOGGER.info("Updated value of {}!", entity.getCostDate());
+            entity.setValue(dailyCost.value());
+            entity.setDescription(description);
+            dailyCostRepository.save(entity);
+        }
+        return new DailyCostDTO(dailyCost.costDate(), entity.getValue(), entity.getDescription());
     }
 
     private static String shorten(String description) {
