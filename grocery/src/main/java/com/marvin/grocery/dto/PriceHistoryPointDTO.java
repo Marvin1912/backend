@@ -1,6 +1,7 @@
 package com.marvin.grocery.dto;
 
 import com.marvin.grocery.entity.Supermarket;
+import com.marvin.grocery.util.Quantities;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,8 +28,8 @@ public record PriceHistoryPointDTO(
         @Schema(description = "Price per unit at this purchase", example = "1.29")
         BigDecimal singlePrice,
 
-        @Schema(description = "Number of units purchased", example = "2")
-        int quantity,
+        @Schema(type = "number", description = "Number of units, or weight in kg", example = "0.532")
+        Number quantity,
 
         @Schema(description = "Supermarket where this purchase was made; null if not set")
         Supermarket supermarket,
@@ -42,4 +43,9 @@ public record PriceHistoryPointDTO(
         @Schema(description = "Id of the Article that contributed this purchase", example = "42")
         Long articleId
 ) {
+
+    /** Normalises the quantity, see {@link Quantities#canonical(Number)}. */
+    public PriceHistoryPointDTO {
+        quantity = Quantities.canonical(quantity);
+    }
 }

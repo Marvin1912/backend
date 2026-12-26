@@ -19,7 +19,7 @@ public class ReceiptParserService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReceiptParserService.class);
 
     private static final Pattern ITEM_PATTERN =
-            Pattern.compile("^(.+?)\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s{2,}(\\d{1,4})\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s*$");
+            Pattern.compile("^(.+?)\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s{2,}(\\d{1,4}(?:[.,]\\d{1,3})?)(?:\\s?(?i:kg))?\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s*$");
 
     private static final String TOTAL_KEYWORD =
             "(?:(?:zwischen|gesamt|end)?summe|gesamt(?:betrag)?|total|zu zahlen|bar(?:zahlung)?|ec[ .-]?karte|mwst|ust)";
@@ -112,12 +112,12 @@ public class ReceiptParserService {
         }
 
         final String singlePriceRaw = matcher.group(2).replace(',', '.');
-        final String quantityRaw = matcher.group(3);
+        final String quantityRaw = matcher.group(3).replace(',', '.');
         final String totalPriceRaw = matcher.group(4).replace(',', '.');
 
         try {
             final BigDecimal singlePrice = new BigDecimal(singlePriceRaw);
-            final int quantity = Integer.parseInt(quantityRaw);
+            final BigDecimal quantity = new BigDecimal(quantityRaw);
             final BigDecimal totalPrice = new BigDecimal(totalPriceRaw);
             return new ParsedItem(name, singlePrice, quantity, totalPrice);
         } catch (NumberFormatException e) {

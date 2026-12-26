@@ -11,7 +11,9 @@ import com.marvin.grocery.mapper.ReceiptMapper;
 import com.marvin.grocery.ocr.OcrProvider;
 import com.marvin.grocery.repository.ReceiptItemRepository;
 import com.marvin.grocery.repository.ReceiptRepository;
+import com.marvin.grocery.util.Quantities;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -123,7 +125,7 @@ public class ReceiptService {
             item.setName(request.name());
             item.setQuantity(request.quantity());
             item.setSinglePrice(request.singlePrice());
-            item.setPrice(request.singlePrice().multiply(BigDecimal.valueOf(request.quantity())));
+            item.setPrice(linePrice(request.singlePrice(), request.quantity()));
             return receiptMapper.toReceiptItemDTO(receiptItemRepository.save(item));
         }).subscribeOn(Schedulers.boundedElastic());
     }
@@ -145,7 +147,7 @@ public class ReceiptService {
             item.setName(request.name());
             item.setQuantity(request.quantity());
             item.setSinglePrice(request.singlePrice());
-            item.setPrice(request.singlePrice().multiply(BigDecimal.valueOf(request.quantity())));
+            item.setPrice(linePrice(request.singlePrice(), request.quantity()));
             return receiptMapper.toReceiptItemDTO(receiptItemRepository.save(item));
         }).subscribeOn(Schedulers.boundedElastic());
     }
@@ -217,5 +219,9 @@ public class ReceiptService {
             receiptRepository.deleteById(id);
             return null;
         }).subscribeOn(Schedulers.boundedElastic()).then();
+    }
+
+    private static BigDecimal linePrice(BigDecimal singlePrice, Number quantity) {
+        return singlePrice.multiply(Quantities.toDecimal(quantity)).setScale(2, RoundingMode.HALF_UP);
     }
 }

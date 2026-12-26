@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("ReceiptParserService Tests")
@@ -242,6 +243,20 @@ class ReceiptParserServiceTest {
     @DisplayName("Should exclude total and payment lines, also when formatted like an item")
     void parse_TotalOrPaymentLine_IsExcluded(String line) {
         assertTrue(parserService.parse(line).items().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
+        "Bananen  1.99  0.532  1.06; 0.532",
+        "Bananen  1,99  0,532  1,06; 0.532",
+        "Bananen  1.99  0.532 kg  1.06; 0.532",
+        "Kartoffeln  1.29  1.250  1.61; 1.25"})
+    @DisplayName("Should parse a weighed item with a decimal quantity")
+    void parse_WeighedItem_KeepsDecimalQuantity(String line, String expectedQuantity) {
+        final ParsedReceipt result = parserService.parse(line);
+
+        assertEquals(1, result.items().size());
+        assertEquals(new BigDecimal(expectedQuantity), result.items().get(0).quantity());
     }
 }
 

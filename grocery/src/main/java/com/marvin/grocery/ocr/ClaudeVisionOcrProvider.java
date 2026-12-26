@@ -29,6 +29,8 @@ public class ClaudeVisionOcrProvider implements OcrProvider {
             Extract all purchased items from this German grocery receipt.
             For each item output it on its own line as: item name  price  quantity  total price
             If quantity is not available, use value 1 instead.
+            For goods sold by weight, use the weight in kilograms as quantity (e.g. 0.532), without a unit,
+            and the price per kilogram as price.
             Use exactly two spaces between the information of an item.
             Format prices with a period as decimal separator (e.g. 1.09).
             Include the receipt date on its own line in DD.MM.YYYY format if visible.

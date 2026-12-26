@@ -1,5 +1,6 @@
 package com.marvin.grocery.entity;
 
+import com.marvin.grocery.util.Quantities;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -45,8 +46,17 @@ public class ReceiptItemEntity {
     @Column(name = "single_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal singlePrice;
 
-    @Column(name = "quantity", nullable = false)
-    private int quantity;
+    @Column(name = "quantity", nullable = false, precision = 10, scale = 3)
+    private BigDecimal quantity;
+
+    /**
+     * Sets the number of units, or the weight in kg for weighed goods.
+     *
+     * @param quantity the quantity
+     */
+    public void setQuantity(Number quantity) {
+        this.quantity = Quantities.toDecimal(quantity);
+    }
 
     @Override
     public boolean equals(Object o) {

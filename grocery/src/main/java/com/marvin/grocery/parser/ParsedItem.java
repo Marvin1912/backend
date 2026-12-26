@@ -1,5 +1,6 @@
 package com.marvin.grocery.parser;
 
+import com.marvin.grocery.util.Quantities;
 import java.math.BigDecimal;
 
 /**
@@ -7,8 +8,13 @@ import java.math.BigDecimal;
  *
  * @param name        name of the item as read from the receipt
  * @param singlePrice price per unit of the item
- * @param quantity    number of units purchased
+ * @param quantity    number of units purchased, or the weight in kg for weighed goods
  * @param price       total line price (singlePrice × quantity)
  */
-public record ParsedItem(String name, BigDecimal singlePrice, int quantity, BigDecimal price) {
+public record ParsedItem(String name, BigDecimal singlePrice, Number quantity, BigDecimal price) {
+
+    /** Normalises the quantity, see {@link Quantities#canonical(Number)}. */
+    public ParsedItem {
+        quantity = Quantities.canonical(quantity);
+    }
 }
