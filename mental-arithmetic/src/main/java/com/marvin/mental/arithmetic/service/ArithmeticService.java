@@ -15,16 +15,21 @@ import com.marvin.mental.arithmetic.model.ArithmeticSettings;
 import com.marvin.mental.arithmetic.repository.ArithmeticProblemRepository;
 import com.marvin.mental.arithmetic.repository.ArithmeticSessionRepository;
 import com.marvin.mental.arithmetic.repository.ArithmeticSettingsRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 
 @Service
 public class ArithmeticService {
+
+    private static final Duration TIME_LIMIT_TOLERANCE = Duration.ofSeconds(2);
 
     private final ArithmeticSessionRepository sessionRepository;
     private final ArithmeticProblemRepository problemRepository;
@@ -80,6 +85,7 @@ public class ArithmeticService {
         if (entity == null) {
             return null;
         }
+        final boolean ended = isEnded(entity);
         if (updates.getCurrentProblemIndex() != null) {
             entity.setCurrentProblemIndex(updates.getCurrentProblemIndex());
         }
@@ -101,14 +107,16 @@ public class ArithmeticService {
             }
         }
         recalculateMetrics(entity);
-        if (entity.getProblemsCompleted().equals(entity.getTotalProblems())) {
-            entity.setEndTime(java.time.Instant.now());
+        if (!ended && isAbortStatus(updates.getStatus())) {
+            end(entity, updates.getStatus());
+        } else if (!ended && entity.getProblemsCompleted().equals(entity.getTotalProblems())) {
+            entity.setEndTime(Instant.now());
             entity.setIsCompleted(true);
         }
         final ArithmeticSessionEntity saved = sessionRepository.save(entity);
         final ArithmeticSession session = sessionMapper.toModel(saved);
 
-        if (session.getProblemsCompleted().equals(session.getTotalProblems())) {
+        if (!isAbortStatus(session.getStatus()) && session.getProblemsCompleted().equals(session.getTotalProblems())) {
             session.setStatus(SessionStatus.COMPLETED);
             session.setEndTime(Instant.now());
             session.setIsCompleted(true);
@@ -139,8 +147,10 @@ public class ArithmeticService {
         if (entity == null) {
             return null;
         }
-        entity.setStartTime(Instant.now());
-        entity.setStatus(SessionStatus.ACTIVE);
+        if (!isEnded(entity)) {
+            entity.setStartTime(Instant.now());
+            entity.setStatus(SessionStatus.ACTIVE);
+        }
         final ArithmeticSessionEntity saved = sessionRepository.save(entity);
         return sessionMapper.toModel(saved);
     }
@@ -151,7 +161,9 @@ public class ArithmeticService {
         if (entity == null) {
             return null;
         }
-        entity.setStatus(SessionStatus.PAUSED);
+        if (!isEnded(entity)) {
+            entity.setStatus(SessionStatus.PAUSED);
+        }
         final ArithmeticSessionEntity saved = sessionRepository.save(entity);
         return sessionMapper.toModel(saved);
     }
@@ -162,7 +174,9 @@ public class ArithmeticService {
         if (entity == null) {
             return null;
         }
-        entity.setStatus(SessionStatus.ACTIVE);
+        if (!isEnded(entity)) {
+            entity.setStatus(SessionStatus.ACTIVE);
+        }
         final ArithmeticSessionEntity saved = sessionRepository.save(entity);
         return sessionMapper.toModel(saved);
     }
@@ -173,31 +187,27 @@ public class ArithmeticService {
         if (entity == null) {
             return null;
         }
-        entity.setEndTime(Instant.now());
-        entity.setStatus(SessionStatus.COMPLETED);
-        entity.setIsCompleted(true);
+        if (!isEnded(entity)) {
+            end(entity, isTimeLimitReached(entity) ? SessionStatus.TIMED_OUT : SessionStatus.COMPLETED);
+        }
         final ArithmeticSessionEntity saved = sessionRepository.save(entity);
         return sessionMapper.toModel(saved);
     }
 
     public ArithmeticSettings getSettings() {
-        final List<ArithmeticSettingsEntity> all = settingsRepository.findAllWithOperations();
-        if (all.isEmpty()) {
-            final ArithmeticSettingsEntity entity = createDefaultSettingsEntity();
-            final ArithmeticSettingsEntity saved = settingsRepository.save(entity);
-            return settingsMapper.toModel(saved);
-        }
-        return settingsMapper.toModel(all.get(0));
+        return settingsMapper.toModel(settingsRepository.findCurrentWithOperations().orElseGet(this::createDefaultSettings));
     }
 
     @Transactional
     public ArithmeticSettings updateSettings(ArithmeticSettings settings) {
-        final List<ArithmeticSettingsEntity> all = settingsRepository.findAllWithOperations();
+        final Optional<ArithmeticSettingsEntity> current = settingsRepository.findCurrentWithOperations();
         ArithmeticSettingsEntity entity;
-        if (all.isEmpty()) {
-            entity = settingsRepository.save(settingsMapper.toEntity(settings));
+        if (current.isEmpty()) {
+            final ArithmeticSettingsEntity created = settingsMapper.toEntity(settings);
+            created.setCurrent(true);
+            entity = settingsRepository.save(created);
         } else {
-            entity = all.get(0);
+            entity = current.get();
             final ArithmeticSettingsEntity updated = settingsMapper.toEntity(settings);
             entity.setDifficulty(updated.getDifficulty());
             entity.setProblemCount(updated.getProblemCount());
@@ -225,6 +235,15 @@ public class ArithmeticService {
             entity = settingsRepository.save(entity);
         }
         return settingsMapper.toModel(entity);
+    }
+
+    private ArithmeticSettingsEntity createDefaultSettings() {
+        try {
+            return settingsRepository.save(createDefaultSettingsEntity());
+        } catch (DataIntegrityViolationException e) {
+            // A parallel first request has created the current settings in the meantime.
+            return settingsRepository.findCurrentWithOperations().orElseThrow(() -> e);
+        }
     }
 
     private List<ArithmeticProblem> generateProblems(ArithmeticSettings settings) {
@@ -301,6 +320,35 @@ public class ArithmeticService {
         };
     }
 
+    private static boolean isAbortStatus(SessionStatus status) {
+        return status == SessionStatus.CANCELLED || status == SessionStatus.TIMED_OUT;
+    }
+
+    private static boolean isEnded(ArithmeticSessionEntity session) {
+        return session.getStatus() == SessionStatus.COMPLETED || isAbortStatus(session.getStatus());
+    }
+
+    private static void end(ArithmeticSessionEntity session, SessionStatus status) {
+        session.setStatus(status);
+        session.setEndTime(Instant.now());
+        session.setIsCompleted(status != SessionStatus.CANCELLED);
+        session.setIsTimedOut(status == SessionStatus.TIMED_OUT);
+    }
+
+    /*
+     * The client only sends the id when the time runs out. Its timer runs on wall-clock time from the start, pauses
+     * included, so the same is measured here. A training with every problem answered was finished in time.
+     */
+    private static boolean isTimeLimitReached(ArithmeticSessionEntity session) {
+        final Integer limitMinutes = session.getSettings().getTimeLimit();
+        if (limitMinutes == null || limitMinutes <= 0 || session.getStartTime() == null
+                || session.getProblemsCompleted().equals(session.getTotalProblems())) {
+            return false;
+        }
+        final Duration elapsed = Duration.between(session.getStartTime(), Instant.now());
+        return elapsed.plus(TIME_LIMIT_TOLERANCE).compareTo(Duration.ofMinutes(limitMinutes)) >= 0;
+    }
+
     private void recalculateMetrics(ArithmeticSessionEntity session) {
         int correctAnswers = 0;
         int incorrectAnswers = 0;
@@ -345,6 +393,7 @@ public class ArithmeticService {
         entity.setShowCorrectAnswer(true);
         entity.setFontSize(null);
         entity.setHighContrast(null);
+        entity.setCurrent(true);
 
         final SettingsOperationEntity op = new SettingsOperationEntity();
         op.setSettings(entity);

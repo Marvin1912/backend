@@ -84,6 +84,10 @@ public class ArithmeticSettingsEntity {
     @Column(name = "high_contrast")
     private Boolean highContrast;
 
+    /** Marks the single row holding the saved settings; every other row is the copy of a training. */
+    @Column(name = "is_current", nullable = false)
+    private boolean current;
+
     @OneToMany(mappedBy = "settings", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<SettingsOperationEntity> operations = new HashSet<>();
 
