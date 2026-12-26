@@ -3,6 +3,8 @@ package com.marvin.nutrition.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -58,6 +60,12 @@ class BarcodeLookupTest {
         when(webClientBuilder.build()).thenReturn(webClient);
 
         barcodeLookup = new BarcodeLookup(webClientBuilder, "https://world.openfoodfacts.org");
+    }
+
+    @Test
+    void identifiesItselfWithoutPersonalContactData() {
+        verify(webClientBuilder).defaultHeader(eq("User-Agent"),
+                argThat((String value) -> value.startsWith("backend-nutrition/") && !value.contains("@")));
     }
 
     @SuppressWarnings("unchecked")

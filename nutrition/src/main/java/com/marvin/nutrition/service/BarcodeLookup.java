@@ -24,7 +24,7 @@ import reactor.core.publisher.Mono;
 public class BarcodeLookup {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BarcodeLookup.class);
-    private static final String USER_AGENT = "backend-nutrition/1.0 (geitnermarvin@googlemail.com)";
+    private static final String USER_AGENT = "backend-nutrition/1.0 (+https://github.com/Marvin1912/backend)";
     private static final String EAN_PATTERN = "\\d{8,14}";
 
     /**
