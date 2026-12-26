@@ -11,9 +11,14 @@ import com.marvin.costs.entity.SpecialCostEntity;
 import com.marvin.costs.entity.SpecialCostEntryEntity;
 import com.marvin.influxdb.core.InfluxWriteConfig;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -62,22 +67,14 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
                                 && !specialCostBlockedIbans.getIbans().contains(dto.creditIban())
                                 && costLimit.compareTo(dto.amount()) <= 0
                 )
-                .groupBy(BookingEntryDTO::firstOfMonth)
-                .concatMap(group -> group
-                        .reduce(
-                                new SpecialCostDTO(group.key(), new ArrayList<>()),
-                                (specialCost, bookingEntry) -> {
-                                    specialCost.entries()
-                                            .add(new SpecialCostEntryDTO(
-                                                    bookingEntry.entryInfo() + " - "
-                                                            + bookingEntry.creditName(),
-                                                    bookingEntry.amount(),
-                                                    bookingEntry.additionalInfo()
-                                            ));
-                                    return specialCost;
-                                }
-                        )
-                )
+                .collect(Collectors.groupingBy(BookingEntryDTO::firstOfMonth, TreeMap::new, Collectors.toList()))
+                .flatMapIterable(Map::entrySet)
+                .map(month -> new SpecialCostDTO(month.getKey(), month.getValue().stream()
+                        .map(bookingEntry -> new SpecialCostEntryDTO(
+                                bookingEntry.entryInfo() + " - " + bookingEntry.creditName(),
+                                bookingEntry.amount(),
+                                bookingEntry.additionalInfo()))
+                        .toList()))
                 .doOnNext(config -> selfReference.importData(null, config))
                 .map(specialCost -> "Processed special costs for " + specialCost.costDate() + "!");
     }
@@ -85,46 +82,35 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
     @Override
     @Transactional
     public void importData(InfluxWriteConfig config, SpecialCostDTO specialCost) {
-        final List<SpecialCostEntryEntity> specialCostEntryEntities =
+        final List<SpecialCostEntryEntity> persisted =
                 specialCostEntryRepository.findBySpecialCostCostDate(specialCost.costDate());
 
-        if (specialCostEntryEntities.isEmpty()) {
-            createAndPersistNewEntries(specialCost);
+        // Counted, not only looked up: two equal purchases are two entries
+        final Map<EntryKey, Integer> unmatched = new HashMap<>();
+        persisted.forEach(entry -> unmatched.merge(
+                EntryKey.of(entry.getDescription(), entry.getValue()), 1, Integer::sum));
+
+        final List<SpecialCostEntryDTO> newEntries = new ArrayList<>();
+        for (final SpecialCostEntryDTO entry : specialCost.entries()) {
+            final EntryKey key = EntryKey.of(entry.description(), entry.value());
+            if (unmatched.getOrDefault(key, 0) > 0) {
+                unmatched.merge(key, -1, Integer::sum);
+            } else {
+                newEntries.add(entry);
+            }
+        }
+        if (newEntries.isEmpty()) {
             return;
         }
 
-        final List<SpecialCostEntryDTO> newEntries = specialCost.entries();
-        if (specialCostEntryEntities.size() < newEntries.size()) {
-            createAndPersistNewEntries(specialCost, specialCostEntryEntities);
+        final SpecialCostEntity specialCostEntity;
+        if (persisted.isEmpty()) {
+            specialCostEntity = new SpecialCostEntity();
+            specialCostEntity.setCostDate(specialCost.costDate());
+        } else {
+            specialCostEntity = persisted.get(0).getSpecialCost();
         }
-    }
-
-    private void createAndPersistNewEntries(SpecialCostDTO specialCost) {
-        final SpecialCostEntity specialCostEntity = new SpecialCostEntity();
-        specialCostEntity.setCostDate(specialCost.costDate());
-
-        for (SpecialCostEntryDTO newEntry : specialCost.entries()) {
-            createAndPersist(specialCostEntity, newEntry);
-        }
-    }
-
-    private void createAndPersistNewEntries(SpecialCostDTO specialCost,
-            List<SpecialCostEntryEntity> existingEntities) {
-
-        for (SpecialCostEntryDTO newEntry : specialCost.entries()) {
-            boolean isDuplicate = false;
-
-            for (SpecialCostEntryEntity specialCostEntryEntity : existingEntities) {
-                if (newEntry.description().equals(specialCostEntryEntity.getDescription())) {
-                    isDuplicate = true;
-                    break;
-                }
-            }
-
-            if (!isDuplicate) {
-                createAndPersist(existingEntities.get(0).getSpecialCost(), newEntry);
-            }
-        }
+        newEntries.forEach(entry -> createAndPersist(specialCostEntity, entry));
     }
 
     private void createAndPersist(SpecialCostEntity specialCostEntity,
@@ -138,6 +124,14 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
         specialCostEntryEntity.setSpecialCost(specialCostEntity);
 
         specialCostEntryRepository.save(specialCostEntryEntity);
+    }
+
+    /** What makes two entries of a month the same, with the amount as the database rounds it. */
+    private record EntryKey(String description, BigDecimal value) {
+
+        static EntryKey of(String description, BigDecimal value) {
+            return new EntryKey(description, value.setScale(2, RoundingMode.HALF_UP));
+        }
     }
 
 }
