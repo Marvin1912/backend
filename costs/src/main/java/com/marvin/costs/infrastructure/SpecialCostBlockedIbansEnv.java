@@ -28,14 +28,14 @@ public class SpecialCostBlockedIbansEnv implements Ibans {
 
     private Set<String> initIbans(final String property) {
         if (!StringUtils.hasText(property)) {
-            LOGGER.info("Initialized special cost blocked IBANs with: {}!", Set.of());
+            LOGGER.info("Initialized special cost blocked IBANs: none configured");
             return Set.of();
         }
         final Set<String> ibans = Arrays.stream(property.split(","))
                 .map(String::trim)
                 .filter(StringUtils::hasText)
                 .collect(Collectors.toUnmodifiableSet());
-        LOGGER.info("Initialized special cost blocked IBANs with: {}!", ibans);
+        LOGGER.info("Initialized special cost blocked IBANs: {} configured", ibans.size());
         return ibans;
     }
 

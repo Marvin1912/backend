@@ -1,5 +1,6 @@
 package com.marvin.costs.service;
 
+import com.marvin.camt.parser.StatementNames;
 import com.marvin.costs.model.event.NewFileEvent;
 import jakarta.annotation.PreDestroy;
 import java.nio.file.FileSystems;
@@ -79,16 +80,18 @@ public class DirectoryWatcher {
                 final Path file = Paths.get(directoryIn.toString(),
                         event.context().toString());
                 if (!Files.exists(file)) {
-                    LOGGER.debug("Skipping {}, already moved by a previous event for the same file", file.getFileName());
+                    LOGGER.debug("Skipping {}, already moved by a previous event for the same file",
+                            StatementNames.mask(file.getFileName()));
                 } else if (!Files.isDirectory(file)) {
                     try {
                         final Path moved = Files.move(file,
                                 directoryDone.resolve(file.getFileName()),
                                 StandardCopyOption.REPLACE_EXISTING);
-                        LOGGER.info("Moved {} to {}!", file.getFileName(), moved);
+                        LOGGER.info("Moved {} to {}!", StatementNames.mask(file.getFileName()), directoryDone);
                         eventPublisher.publishEvent(new NewFileEvent(moved));
                     } catch (Exception e) {
-                        LOGGER.error("Failed to move file {} to done directory", file.getFileName(), e);
+                        LOGGER.error("Failed to move file {} to done directory: {}",
+                                StatementNames.mask(file.getFileName()), StatementNames.mask(e));
                     }
                 }
             }

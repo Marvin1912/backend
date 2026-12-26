@@ -71,7 +71,7 @@ public class DailyCostImportService implements ImportService<DailyCostDTO> {
                         )
                 )
                 .doOnNext(config -> dailyCostImportService.importData(null, config))
-                .map(monthlyCostDTO -> "Processed " + monthlyCostDTO + "!");
+                .map(dailyCostDTO -> "Processed daily costs for " + dailyCostDTO.costDate() + "!");
     }
 
     @Override
@@ -90,8 +90,7 @@ public class DailyCostImportService implements ImportService<DailyCostDTO> {
         final BigDecimal newValue = dailyCost.value();
         final BigDecimal persistedValue = persistedState.getValue();
         if (newValue.compareTo(persistedValue) > 0) {
-            LOGGER.info("Updated value of {} from {} to {}!", persistedState.getCostDate(),
-                    persistedValue, newValue);
+            LOGGER.info("Updated value of {}!", persistedState.getCostDate());
             persistedState.setValue(newValue);
             dailyCostRepository.save(persistedState);
         }

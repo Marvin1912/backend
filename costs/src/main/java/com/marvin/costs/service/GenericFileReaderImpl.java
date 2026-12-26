@@ -115,7 +115,9 @@ public class GenericFileReaderImpl implements GenericFileReader {
             final Object dto = handler.readValue(line, objectMapper);
             ((FileTypeHandler<Object>) handler).handle(config, dto);
         } catch (Exception e) {
-            LOGGER.error("Could not process line: {}", line, e);
+            // Neither the line nor the exception message may be logged, both can contain amounts
+            LOGGER.error("Could not process a line of type {}: {}", handler.getDtoClass().getSimpleName(),
+                    e.getClass().getName());
         }
     }
 
