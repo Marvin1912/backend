@@ -8,6 +8,7 @@ import com.marvin.grocery.dto.ReceiptItemDTO;
 import com.marvin.grocery.dto.UpdateReceiptDateRequest;
 import com.marvin.grocery.dto.UpdateReceiptItemRequest;
 import com.marvin.grocery.dto.UpdateSupermarketRequest;
+import com.marvin.grocery.ocr.UnsupportedImageFormatException;
 import com.marvin.grocery.service.PriceTrendService;
 import com.marvin.grocery.service.ReceiptService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -80,12 +82,13 @@ public class ReceiptController {
             description = "Runs OCR on the uploaded image, parses German grocery receipt lines, and persists the result.",
             responses = {
                 @ApiResponse(responseCode = "201", description = "Receipt created; Location header contains the URI"),
-                @ApiResponse(responseCode = "400", description = "Missing or unreadable file")
+                @ApiResponse(responseCode = "400", description = "Missing or unreadable file"),
+                @ApiResponse(responseCode = "415", description = "Not a JPEG, PNG, GIF or WebP image; see message")
             }
     )
     public Mono<ResponseEntity<Object>> uploadReceipt(
             @RequestPart("file")
-            @Parameter(description = "Receipt image file (JPEG, PNG, etc.)") FilePart filePart) {
+            @Parameter(description = "Receipt image file (JPEG, PNG, GIF or WebP)") FilePart filePart) {
         LOGGER.info("Received receipt upload: filename={}", filePart.filename());
         return extractBytes(filePart)
                 .flatMap(receiptService::processAndSave)
@@ -93,7 +96,10 @@ public class ReceiptController {
                 .map(uuid -> {
                     final URI location = URI.create(RECEIPTS_LOCATION_PREFIX + uuid);
                     return ResponseEntity.created(location).build();
-                });
+                })
+                .onErrorResume(UnsupportedImageFormatException.class, e -> Mono.just(ResponseEntity
+                        .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                        .body(Map.of("message", e.getMessage()))));
     }
 
     /**

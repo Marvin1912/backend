@@ -8,7 +8,9 @@ import com.marvin.grocery.entity.ReceiptEntity;
 import com.marvin.grocery.entity.ReceiptItemEntity;
 import com.marvin.grocery.entity.Supermarket;
 import com.marvin.grocery.mapper.ReceiptMapper;
+import com.marvin.grocery.ocr.ImageFormat;
 import com.marvin.grocery.ocr.OcrProvider;
+import com.marvin.grocery.ocr.UnsupportedImageFormatException;
 import com.marvin.grocery.repository.ReceiptItemRepository;
 import com.marvin.grocery.repository.ReceiptRepository;
 import com.marvin.grocery.util.Quantities;
@@ -68,9 +70,13 @@ public class ReceiptService {
      * Processes an uploaded receipt image: runs OCR, parses items, and persists the result.
      *
      * @param imageBytes the raw bytes of the uploaded receipt image
-     * @return a Mono emitting the UUID of the newly created receipt
+     * @return a Mono emitting the UUID of the newly created receipt, or an
+     *         {@link UnsupportedImageFormatException} if the content is no supported image
      */
     public Mono<UUID> processAndSave(byte[] imageBytes) {
+        if (ImageFormat.detect(imageBytes).isEmpty()) {
+            return Mono.error(new UnsupportedImageFormatException());
+        }
         LOGGER.info("Starting receipt processing for image of {} bytes", imageBytes.length);
         return ocrProvider.extractText(imageBytes)
                 .doOnError(e -> LOGGER.error("OCR extraction failed", e))
