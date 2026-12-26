@@ -12,6 +12,7 @@ import com.marvin.vocabulary.repository.FlashcardRepository;
 import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -149,11 +150,14 @@ public class FlashcardService {
                             if (reverse == null) {
                                 reverse = new FlashcardEntity();
                             }
+                            // The Anki sync reports one card at a time with updated=false. That says nothing about the
+                            // counterpart, which only starts waiting for a sync (again), it never stops doing so here.
+                            reverse.setUpdated(reverse.isUpdated() || flashcard.updated()
+                                    || differsFromMirror(reverse, reverseDeck, flashcard));
                             reverse.setDeck(reverseDeck);
                             reverse.setFront(flashcard.back());
                             reverse.setBack(flashcard.front());
                             reverse.setDescription(flashcard.description());
-                            reverse.setUpdated(flashcard.updated());
                             final FlashcardEntity savedReverse = flashcardRepository.save(reverse);
                             f.setReverseFlashcard(savedReverse);
                             savedReverse.setReverseFlashcard(f);
@@ -226,6 +230,14 @@ public class FlashcardService {
                         entity.getDescription(),
                         entity.isUpdated()
                 ));
+    }
+
+    private static boolean differsFromMirror(FlashcardEntity reverse, DeckEntity reverseDeck, Flashcard flashcard) {
+        return reverse.getDeck() == null
+                || !Objects.equals(reverse.getDeck().getId(), reverseDeck.getId())
+                || !Objects.equals(reverse.getFront(), flashcard.back())
+                || !Objects.equals(reverse.getBack(), flashcard.front())
+                || !Objects.toString(reverse.getDescription(), "").equals(Objects.toString(flashcard.description(), ""));
     }
 
     private DeckEntity getDeckOrThrow(Integer deckId) {
