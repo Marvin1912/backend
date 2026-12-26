@@ -2,6 +2,7 @@ package com.marvin.api.controller;
 
 import com.marvin.costs.importer.DailyCostImportService;
 import com.marvin.costs.service.CamtImportStorageService;
+import com.marvin.camt.maintenance.NameMaintenance;
 import com.marvin.camt.model.book_entry.BookingEntryDTO;
 import com.marvin.camt.model.book_entry.BookingsDTO;
 import com.marvin.camt.model.book_entry.CreditDebitCodeDTO;
@@ -38,6 +39,9 @@ import reactor.core.scheduler.Schedulers;
 @Tag(name = "CAMT Processing", description = "API for processing CAMT banking files")
 public class CamtController {
 
+    /** Same placeholders for missing names as in the import. */
+    private static final NameMaintenance NAME_MAINTENANCE = new NameMaintenance();
+
     private final CamtFileParser camtFileParser;
     private final DocumentUnmarshaller documentUnmarshaller;
     private final CamtImportStorageService camtImportStorageService;
@@ -48,10 +52,6 @@ public class CamtController {
         this.camtFileParser = camtFileParser;
         this.documentUnmarshaller = documentUnmarshaller;
         this.camtImportStorageService = camtImportStorageService;
-    }
-
-    private static String replaceSpaces(String value) {
-        return value.replaceAll("\\s+", " ");
     }
 
     @Operation(
@@ -108,18 +108,7 @@ public class CamtController {
                         return using;
                     })
                     .flatMap(fileContent -> unmarshallBookings(fileContent)
-                            .map(bookingEntryDTO -> new BookingEntryDTO(
-                                    bookingEntryDTO.creditDebitCode(),
-                                    bookingEntryDTO.entryInfo(),
-                                    bookingEntryDTO.amount(),
-                                    bookingEntryDTO.bookingDate(),
-                                    bookingEntryDTO.firstOfMonth(),
-                                    replaceSpaces(bookingEntryDTO.debitName()),
-                                    bookingEntryDTO.debitIban(),
-                                    replaceSpaces(bookingEntryDTO.creditName()),
-                                    bookingEntryDTO.creditIban(),
-                                    bookingEntryDTO.additionalInfo()
-                            ))
+                            .map(NAME_MAINTENANCE::applyToBookEntry)
                     )
                     .collectList()
                     .map(this::getBookingsDTO);
