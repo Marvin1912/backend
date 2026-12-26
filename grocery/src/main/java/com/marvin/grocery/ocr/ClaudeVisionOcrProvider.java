@@ -29,6 +29,8 @@ public class ClaudeVisionOcrProvider implements OcrProvider {
             Extract all purchased items from this German grocery receipt.
             For each item output it on its own line as: item name  price  quantity  total price
             If quantity is not available, use value 1 instead.
+            For goods sold by weight, use the weight in kilograms as quantity (e.g. 0.532), without a unit,
+            and the price per kilogram as price.
             Use exactly two spaces between the information of an item.
             Format prices with a period as decimal separator (e.g. 1.09).
             Include the receipt date on its own line in DD.MM.YYYY format if visible.
@@ -72,7 +74,7 @@ public class ClaudeVisionOcrProvider implements OcrProvider {
     public Mono<String> extractText(byte[] imageBytes) {
         LOGGER.info("Sending receipt image ({} bytes) to Claude Vision API", imageBytes.length);
         final String base64 = Base64.getEncoder().encodeToString(imageBytes);
-        final String mediaType = detectMediaType(imageBytes);
+        final String mediaType = ImageFormat.detect(imageBytes).orElse(ImageFormat.JPEG).mediaType();
         final Map<String, Object> request = buildRequest(base64, mediaType);
 
         return webClient.post()
@@ -118,16 +120,6 @@ public class ClaudeVisionOcrProvider implements OcrProvider {
         final Map<String, Object> textBlock = Map.of("type", "text", "text", RECEIPT_PROMPT);
         final Map<String, Object> message = Map.of("role", "user", "content", List.of(imageBlock, textBlock));
         return Map.of("model", MODEL, "max_tokens", MAX_TOKENS, "messages", List.of(message));
-    }
-
-    private String detectMediaType(byte[] bytes) {
-        if (bytes.length >= 4 && bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') {
-            return "image/png";
-        }
-        if (bytes.length >= 2 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xD8) {
-            return "image/jpeg";
-        }
-        return "image/jpeg";
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -1,5 +1,6 @@
 package com.marvin.grocery.dto;
 
+import com.marvin.grocery.util.Quantities;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 
@@ -23,10 +24,15 @@ public record ReceiptItemDTO(
         @Schema(description = "Price per unit of the item in euros", example = "1.29")
         BigDecimal singlePrice,
 
-        @Schema(description = "Number of units purchased", example = "2")
-        int quantity,
+        @Schema(type = "number", description = "Number of units, or weight in kg", example = "0.532")
+        Number quantity,
 
         @Schema(description = "Total line price in euros", example = "2.58")
         BigDecimal price
 ) {
+
+    /** Normalises the quantity, see {@link Quantities#canonical(Number)}. */
+    public ReceiptItemDTO {
+        quantity = Quantities.canonical(quantity);
+    }
 }

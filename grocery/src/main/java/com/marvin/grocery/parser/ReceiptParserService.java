@@ -19,10 +19,21 @@ public class ReceiptParserService {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReceiptParserService.class);
 
     private static final Pattern ITEM_PATTERN =
-            Pattern.compile("^(.+?)\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s{2,}(\\d{1,4})\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s*$");
+            Pattern.compile("^(.+?)\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s{2,}(\\d{1,4}(?:[.,]\\d{1,3})?)(?:\\s?(?i:kg))?\\s{2,}(-?\\d{1,4}[.,]\\d{2})\\s*$");
 
-    private static final Pattern TOTAL_LINE_PATTERN =
-            Pattern.compile("(?i)\\b(summe|gesamt|total|zwischensumme|zu zahlen|bar|ec[ .-]?karte|mwst|ust)\\b");
+    private static final String TOTAL_KEYWORD =
+            "(?:(?:zwischen|gesamt|end)?summe|gesamt(?:betrag)?|total|zu zahlen|bar(?:zahlung)?|ec[ .-]?karte|mwst|ust)";
+
+    /** Words that may accompany a total keyword without turning the line into an article. */
+    private static final String TOTAL_FILLER =
+            "(?:eur|€|betrag|inkl|incl|enthaltene|gegeben|netto|brutto|artikel|posten|[a-d]|\\d+(?:[.,]\\d+)?\\s?%?)";
+
+    private static final String TOTAL_SEPARATOR = "[\\s.:*=()/-]+";
+
+    /** Matches an item name that consists of nothing but total, tax or payment wording. */
+    private static final Pattern TOTAL_NAME_PATTERN = Pattern.compile(
+            "(?iu)^[\\s.:*=()/-]*(?:" + TOTAL_FILLER + TOTAL_SEPARATOR + ")*" + TOTAL_KEYWORD
+                    + "(?:" + TOTAL_SEPARATOR + "(?:" + TOTAL_KEYWORD + "|" + TOTAL_FILLER + "))*[\\s.:*=()/-]*$");
 
     private static final Pattern DATE_PATTERN =
             Pattern.compile("(\\d{2}\\.\\d{2}\\.\\d{4})");
@@ -90,23 +101,23 @@ public class ReceiptParserService {
      * @return a ParsedItem if the line matches the four-column item pattern, otherwise null
      */
     private ParsedItem tryParseItem(String line) {
-        if (TOTAL_LINE_PATTERN.matcher(line).find()) {
-            return null;
-        }
-
         final Matcher matcher = ITEM_PATTERN.matcher(line);
         if (!matcher.matches()) {
             return null;
         }
 
         final String name = matcher.group(1).trim();
+        if (TOTAL_NAME_PATTERN.matcher(name).matches()) {
+            return null;
+        }
+
         final String singlePriceRaw = matcher.group(2).replace(',', '.');
-        final String quantityRaw = matcher.group(3);
+        final String quantityRaw = matcher.group(3).replace(',', '.');
         final String totalPriceRaw = matcher.group(4).replace(',', '.');
 
         try {
             final BigDecimal singlePrice = new BigDecimal(singlePriceRaw);
-            final int quantity = Integer.parseInt(quantityRaw);
+            final BigDecimal quantity = new BigDecimal(quantityRaw);
             final BigDecimal totalPrice = new BigDecimal(totalPriceRaw);
             return new ParsedItem(name, singlePrice, quantity, totalPrice);
         } catch (NumberFormatException e) {

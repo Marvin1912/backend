@@ -1,0 +1,40 @@
+{
+  "name": "anthropic-receipt-ocr-weighed-goods",
+  "priority": 3,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/messages",
+    "bodyPatterns": [
+      {
+        "contains": "German grocery receipt"
+      },
+      {
+        "contains": "UklGRiAAAABXRUJQVlA4IGl0LXdlaWdoZWQtZ29vZHM="
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "msg_01ITStubweighed",
+      "type": "message",
+      "role": "assistant",
+      "model": "claude-sonnet-4-6",
+      "content": [
+        {
+          "type": "text",
+          "text": "M\u00fcsli Bar  1.49  2  2.98\nTotal Reiniger  2.95  1  2.95\nBananen  1.99  0.532  1.06\nKartoffeln  1,29  1,250  1,61\nSUMME EUR 8,60\nSumme  8.60  1  8.60\nBar  10.00  1  10.00\n23.12.2026"
+        }
+      ],
+      "stop_reason": "end_turn",
+      "stop_sequence": null,
+      "usage": {
+        "input_tokens": 100,
+        "output_tokens": 50
+      }
+    }
+  }
+}

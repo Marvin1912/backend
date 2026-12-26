@@ -1,6 +1,8 @@
 package com.marvin.grocery.dto;
 
+import com.marvin.grocery.util.Quantities;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -20,9 +22,11 @@ public record UpdateReceiptItemRequest(
         @NotBlank
         String name,
 
-        @Schema(description = "Number of units purchased", example = "2")
+        @Schema(type = "number", description = "Number of units, or weight in kg", example = "0.532")
+        @NotNull
         @Positive
-        int quantity,
+        @Digits(integer = 7, fraction = 3)
+        Number quantity,
 
         // Intentionally @NotNull only — negative prices are allowed to represent discount /
         // "Preisvorteil" lines that the parser accepts. Do not add @Positive here.
@@ -30,4 +34,9 @@ public record UpdateReceiptItemRequest(
         @NotNull
         BigDecimal singlePrice
 ) {
+
+    /** Normalises the quantity, see {@link Quantities#canonical(Number)}. */
+    public UpdateReceiptItemRequest {
+        quantity = Quantities.canonical(quantity);
+    }
 }
