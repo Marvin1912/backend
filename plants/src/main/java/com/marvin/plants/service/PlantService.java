@@ -4,27 +4,27 @@ import com.marvin.plants.dto.PlantDTO;
 import com.marvin.plants.entity.Plant;
 import com.marvin.plants.mapper.PlantMapper;
 import com.marvin.plants.repository.PlantRepository;
-import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import reactor.core.publisher.Flux;
 
 @Service
 public class PlantService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlantService.class);
+
     private final PlantRepository plantRepository;
     private final PlantMapper plantMapper;
-    private final MeterRegistry meterRegistry;
     private final PlantMoistureService plantMoistureService;
-    private final Map<Integer, AtomicInteger> wateringStates = new ConcurrentHashMap<>();
-    private final Map<Integer, AtomicInteger> fertilizingStates = new ConcurrentHashMap<>();
+    private final PlantDueSignals dueSignals;
 
     public PlantService(
             PlantRepository plantRepository,
@@ -34,28 +34,25 @@ public class PlantService {
     ) {
         this.plantRepository = plantRepository;
         this.plantMapper = plantMapper;
-        this.meterRegistry = meterRegistry;
         this.plantMoistureService = plantMoistureService;
+        this.dueSignals = new PlantDueSignals(meterRegistry);
     }
 
     @PostConstruct
     public void initGauges() {
-        plantRepository.findAll().forEach(plant -> {
-            final AtomicInteger waterState = wateringStates.computeIfAbsent(plant.getId(), id -> new AtomicInteger(0));
-            Gauge.builder("water_plant", waterState, AtomicInteger::get)
-                    .tag("plant", plant.getName())
-                    .register(meterRegistry);
-
-            final AtomicInteger fertilizeState = fertilizingStates.computeIfAbsent(plant.getId(), id -> new AtomicInteger(0));
-            Gauge.builder("fertilize_plant", fertilizeState, AtomicInteger::get)
-                    .tag("plant", plant.getName())
-                    .register(meterRegistry);
-        });
+        plantRepository.findAll().forEach(plant -> dueSignals.register(plant.getId(), plant.getName()));
     }
 
     @Transactional
     public long createPlant(PlantDTO plantDto, String imageUuid) {
-        return plantRepository.save(plantMapper.toPlant(plantDto, imageUuid)).getId();
+        final Plant plant = plantMapper.toPlant(plantDto, imageUuid);
+        if (plant.getLastWateredDate() != null && plant.getWateringFrequency() != null) {
+            waterPlant(plant, plant.getLastWateredDate());
+        }
+        final Plant saved = plantRepository.save(plant);
+        dueSignals.admit(saved.getId());
+        publishSignalsAfterCommit(saved);
+        return saved.getId();
     }
 
     public PlantDTO getPlant(long id) {
@@ -69,6 +66,7 @@ public class PlantService {
 
     public void deletePlant(long id) {
         plantRepository.deleteById(id);
+        dueSignals.remove(Math.toIntExact(id));
     }
 
     @Transactional
@@ -78,6 +76,7 @@ public class PlantService {
                     plantMapper.toPlant(plant, dto);
                     waterPlant(plant, dto.lastWateredDate());
                     fertilizePlant(plant, dto.lastFertilizedDate());
+                    publishSignalsAfterCommit(plant);
                 },
                 () -> {
                     throw new IllegalArgumentException(
@@ -91,6 +90,7 @@ public class PlantService {
 
         final Plant plant = plantRepository.findById(id).orElseThrow();
         waterPlant(plant, lastWatered);
+        publishSignalsAfterCommit(plant);
 
         return plantMapper.toPlantDTO(plant);
     }
@@ -100,6 +100,7 @@ public class PlantService {
 
         final Plant plant = plantRepository.findById(id).orElseThrow();
         fertilizePlant(plant, lastFertilized);
+        publishSignalsAfterCommit(plant);
 
         return plantMapper.toPlantDTO(plant);
     }
@@ -117,6 +118,7 @@ public class PlantService {
         final Plant plant = plantRepository.findById(id).orElseThrow();
         plant.setSoilMoistureThreshold(threshold);
         plant.setSoilMoistureCheckEnabled(enabled);
+        publishSignalsAfterCommit(plant);
 
         return plantMapper.toPlantDTO(plant);
     }
@@ -162,9 +164,37 @@ public class PlantService {
 
     public void sendWateringNotification() {
         final LocalDate today = LocalDate.now();
-        plantRepository.findAll().forEach(plant ->
-                wateringStates.get(plant.getId()).set(needsWater(plant, today) ? 1 : 0)
-        );
+        final long mark = dueSignals.mark();
+        plantRepository.findAll().forEach(plant -> isolated(plant, () ->
+                dueSignals.publishScheduledWatering(mark, plant.getId(), plant.getName(), needsWater(plant, today))
+        ));
+    }
+
+    // Publishes both signals of a changed plant, once the change is committed.
+    private void publishSignalsAfterCommit(Plant plant) {
+        final Runnable publish = () -> isolated(plant, () -> {
+            final LocalDate today = LocalDate.now();
+            dueSignals.publish(plant.getId(), plant.getName(), needsWater(plant, today), needsFertilizer(plant, today));
+        });
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            publish.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                publish.run();
+            }
+        });
+    }
+
+    // Keeps a failure of one plant's signals from affecting other plants or the request that changed it.
+    private void isolated(Plant plant, Runnable signalUpdate) {
+        try {
+            signalUpdate.run();
+        } catch (RuntimeException e) {
+            LOGGER.error("Failed to update the due signals of plant {}", plant.getId(), e);
+        }
     }
 
     private boolean needsWater(Plant plant, LocalDate today) {
@@ -203,8 +233,14 @@ public class PlantService {
 
     public void sendFertilizingNotification() {
         final LocalDate today = LocalDate.now();
-        plantRepository.findAll().forEach(plant ->
-                fertilizingStates.get(plant.getId()).set(plant.getNextFertilizedDate() != null && !plant.getNextFertilizedDate().isAfter(today) ? 1 : 0)
-        );
+        final long mark = dueSignals.mark();
+        plantRepository.findAll().forEach(plant -> isolated(plant, () ->
+                dueSignals.publishScheduledFertilizing(mark, plant.getId(), plant.getName(), needsFertilizer(plant, today))
+        ));
+    }
+
+    private boolean needsFertilizer(Plant plant, LocalDate today) {
+        final LocalDate nextFertilizedDate = plant.getNextFertilizedDate();
+        return nextFertilizedDate != null && !nextFertilizedDate.isAfter(today);
     }
 }
