@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,16 +31,23 @@ public class CamtImportStorageService {
     }
 
     /**
-     * Writes the given file bytes into the watched import directory.
+     * Writes the given file bytes into the watched import directory. They are written to a hidden file first, which the
+     * watcher ignores, and then moved into place in one step, so that the watcher never sees an incomplete file.
      *
      * @param fileName the name of the file to write
      * @param content  the raw bytes of the file
-     * @throws IllegalArgumentException if the resolved target path escapes the watched import directory
+     * @throws IllegalArgumentException if the target escapes the watched import directory or would be a hidden file
      */
     public void store(String fileName, byte[] content) {
         final Path target = resolveWithinImportDirectory(fileName);
+        final Path temporary = target.resolveSibling(".upload-" + UUID.randomUUID() + ".part");
         try {
-            Files.write(target, content);
+            try {
+                Files.write(temporary, content);
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
             LOGGER.info("Stored uploaded CAMT file {} for import.", StatementNames.mask(fileName));
         } catch (IOException e) {
             LOGGER.error("Could not store uploaded CAMT file: {}", StatementNames.mask(e));
@@ -51,6 +60,9 @@ public class CamtImportStorageService {
         final Path target = normalizedImportDirectory.resolve(fileName).normalize();
         if (!target.startsWith(normalizedImportDirectory)) {
             throw new IllegalArgumentException("File name escapes the import directory: " + fileName);
+        }
+        if (target.getFileName().toString().startsWith(".")) {
+            throw new IllegalArgumentException("Hidden files are not imported");
         }
         return target;
     }
