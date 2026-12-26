@@ -1,0 +1,11 @@
+{
+  "name": "rss-invalid-article",
+  "priority": 4,
+  "request": { "method": "GET", "urlPath": "/rss-invalid/overlong.xml" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/rss+xml; charset=UTF-8" },
+    "bodyFileName": "rss-invalid-article.xml",
+    "transformers": ["response-template"]
+  }
+}
