@@ -2,6 +2,7 @@ package com.marvin.backup.service;
 
 import com.marvin.backup.model.event.BackupFileEvent;
 import com.marvin.backup.entity.BackupRunEntity;
+import com.marvin.upload.UploadDisabledException;
 import com.marvin.upload.Uploader;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -33,7 +34,7 @@ public class BackupUploadHandler {
      * @param uploader              the uploader for transferring files to Google Drive
      * @param backupTrackingService the service for tracking backup run status
      * @param doneDir               the directory to move successfully uploaded files to
-     * @param errorDir              the directory to move failed uploads to
+     * @param errorDir              the directory to move failed and skipped uploads to
      * @param driveFolderName       the Google Drive folder name to upload files into
      */
     public BackupUploadHandler(
@@ -69,6 +70,10 @@ public class BackupUploadHandler {
             moveFile(backupFile, doneDirectory);
             backupTrackingService.completeSuccess(run);
             LOGGER.info("Backup file {} uploaded and moved to done.", backupFile.getFileName());
+        } catch (UploadDisabledException e) {
+            LOGGER.warn("Backup file {} was not uploaded: upload is disabled.", backupFile.getFileName());
+            backupTrackingService.completeSkipped(run, e.getMessage());
+            moveFile(backupFile, errorDirectory);
         } catch (Exception e) {
             LOGGER.error("Failed to upload backup file: {}", backupFile.getFileName(), e);
             backupTrackingService.completeFailure(run, e.getMessage());
