@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 
@@ -75,7 +74,7 @@ public class DailyCostImportService implements ImportService<DailyCostDTO> {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void importData(InfluxWriteConfig config, DailyCostDTO dailyCost) {
         dailyCostRepository
                 .findByCostDateAndDescriptionOrderByCostDate(dailyCost.costDate(),

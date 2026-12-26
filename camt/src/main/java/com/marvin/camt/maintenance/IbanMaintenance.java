@@ -17,7 +17,7 @@ public class IbanMaintenance implements BookEntryDataMaintenance {
                 bookingEntry.debitName(),
                 bookingEntry.debitIban(),
                 bookingEntry.creditName(),
-                "n/a", bookingEntry.additionalInfo()
+                "n/a", bookingEntry.additionalInfo(), bookingEntry.bankReference()
         ) : bookingEntry;
     }
 
@@ -32,7 +32,7 @@ public class IbanMaintenance implements BookEntryDataMaintenance {
                 bookingEntry.debitName(),
                 "n/a",
                 bookingEntry.creditName(),
-                bookingEntry.creditIban(), bookingEntry.additionalInfo()
+                bookingEntry.creditIban(), bookingEntry.additionalInfo(), bookingEntry.bankReference()
         ) : bookingEntry;
     }
 

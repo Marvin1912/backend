@@ -17,7 +17,6 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 
@@ -84,7 +83,7 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void importData(InfluxWriteConfig config, SpecialCostDTO specialCost) {
         final List<SpecialCostEntryEntity> specialCostEntryEntities =
                 specialCostEntryRepository.findBySpecialCostCostDate(specialCost.costDate());
