@@ -20,7 +20,6 @@ import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.xml.sax.InputSource;
 
 @Service
@@ -46,9 +45,11 @@ public class RssFetcherService {
 
     /**
      * Fetches all active RSS feeds on a scheduled interval.
+     *
+     * <p>Deliberately not transactional: every article is saved in its own transaction, so one article that cannot
+     * be stored does not roll back the others, and no transaction stays open during the downloads.
      */
     @Scheduled(fixedDelayString = "${rss.poll-interval-ms:1800000}")
-    @Transactional
     public void fetchAllFeeds() {
         final List<FeedConfig> activeFeeds = feedConfigRepository.findByActiveTrue();
         log.info("Starting RSS feed fetch for {} sources", activeFeeds.size());
@@ -84,8 +85,13 @@ public class RssFetcherService {
     private int processFeedEntries(SyndFeed feed, FeedConfig feedConfig) {
         int newArticles = 0;
         for (SyndEntry entry : feed.getEntries()) {
-            if (saveEntryIfNew(entry, feedConfig)) {
-                newArticles++;
+            try {
+                if (saveEntryIfNew(entry, feedConfig)) {
+                    newArticles++;
+                }
+            } catch (Exception e) {
+                log.error("Skipping article {} from {}: {}",
+                    entry.getLink(), feedConfig.getName(), e.getMessage());
             }
         }
         return newArticles;
