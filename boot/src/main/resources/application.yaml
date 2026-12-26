@@ -18,6 +18,8 @@ camt:
     file:
       in: ${CAMT_DIRECTORY_IN:./app/camt}
       done: ${CAMT_DIRECTORY_DONE:./app/camt/done}
+      error: ${CAMT_DIRECTORY_ERROR:${camt.import.file.in}/error}
+      stable-interval: ${CAMT_STABLE_INTERVAL:2s}
     costs:
       special:
         limit: 50

@@ -47,3 +47,13 @@ backup:
 # Der erste Abruf laeuft direkt nach dem Start (gegen WireMock), danach lange Zeit nicht mehr.
 rss:
   poll-interval-ms: 86400000
+
+# Erfundene IBAN, deren Gutschriften CostImportIT als Gehalt importiert.
+salary:
+  import:
+    ibans: DE00000000000000000099
+
+camt:
+  import:
+    file:
+      stable-interval: 1s

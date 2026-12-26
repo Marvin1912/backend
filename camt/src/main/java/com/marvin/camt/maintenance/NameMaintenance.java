@@ -22,7 +22,8 @@ public class NameMaintenance implements BookEntryDataMaintenance {
                 bookingEntry.debitIban(),
                 replaceSpaces(bookingEntry.creditName()),
                 bookingEntry.creditIban(),
-                bookingEntry.additionalInfo()
+                bookingEntry.additionalInfo(),
+                bookingEntry.bankReference()
         );
     }
 }

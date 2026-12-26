@@ -8,7 +8,6 @@ import iso.std.iso._20022.tech.xsd.camt_052_001.AccountReport25;
 import iso.std.iso._20022.tech.xsd.camt_052_001.ActiveOrHistoricCurrencyAndAmount;
 import iso.std.iso._20022.tech.xsd.camt_052_001.CashAccount38;
 import iso.std.iso._20022.tech.xsd.camt_052_001.Document;
-import iso.std.iso._20022.tech.xsd.camt_052_001.EntryDetails9;
 import iso.std.iso._20022.tech.xsd.camt_052_001.EntryTransaction10;
 import iso.std.iso._20022.tech.xsd.camt_052_001.Party40Choice;
 import iso.std.iso._20022.tech.xsd.camt_052_001.PartyIdentification135;
@@ -19,7 +18,9 @@ import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.Unmarshaller;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -39,23 +40,27 @@ public class DocumentUnmarshaller {
         final var entryInfo = entry.getAddtlNtryInf();
         final var bookingDate = entry.getBookgDt().getDt();
 
-        return Flux.fromIterable(entry.getNtryDtls())
-                .flatMap(entryDetail -> getBookingEntries(creditDebitCode, entryInfo, bookingDate,
-                        entryDetail));
-    }
+        final List<EntryTransaction10> transactions = entry.getNtryDtls().stream()
+                .flatMap(entryDetail -> entryDetail.getTxDtls().stream())
+                .toList();
+        final String entryReference = entry.getAcctSvcrRef();
+        final boolean single = transactions.size() == 1;
 
-    private static Flux<BookingEntryDTO> getBookingEntries(String creditDebitCode, String entryInfo,
-            LocalDate bookingDate, EntryDetails9 entryDetail) {
-        return Flux.fromIterable(entryDetail.getTxDtls())
-                .map(entryTransaction -> getBookingEntry(entryTransaction, creditDebitCode,
-                        bookingDate, entryInfo));
+        return Flux.range(0, transactions.size())
+                .map(index -> {
+                    final EntryTransaction10 transaction = transactions.get(index);
+                    // one reference per entry: number the transactions if an entry has several
+                    final String reference = entryReference == null || entryReference.isBlank() ? null
+                            : single ? entryReference : entryReference + "#" + (index + 1);
+                    final BigDecimal amount = NullSafeUtil.eval(single ? entry.getAmt().getValue() : null,
+                            transaction.getAmt(), ActiveOrHistoricCurrencyAndAmount::getValue);
+                    return getBookingEntry(transaction, creditDebitCode, bookingDate, entryInfo, amount, reference);
+                });
     }
 
     private static BookingEntryDTO getBookingEntry(EntryTransaction10 entryTransaction,
-            String creditDebitCode, LocalDate bookingDate, String entryInfo) {
-
-        final var amount = NullSafeUtil.eval(null, entryTransaction.getAmt(),
-                ActiveOrHistoricCurrencyAndAmount::getValue);
+            String creditDebitCode, LocalDate bookingDate, String entryInfo, BigDecimal amount,
+            String bankReference) {
 
         final String debitName = NullSafeUtil.eval(
                 null,
@@ -106,7 +111,8 @@ public class DocumentUnmarshaller {
                 debitIban,
                 creditName,
                 creditIban,
-                additionalInfo
+                additionalInfo,
+                bankReference
         );
     }
 

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -57,6 +59,30 @@ class CamtImportStorageServiceTest {
 
         final Path storedFile = importDir.resolve("statement.zip");
         assertThat(Files.readString(storedFile)).isEqualTo("new-content");
+    }
+
+    @Test
+    void shouldMoveTheCompleteFileIntoPlaceInsteadOfWritingIntoIt() throws IOException {
+        final Path importDir = tempDir.resolve("camt-in");
+        final CamtImportStorageService service = new CamtImportStorageService(importDir.toString());
+        service.store("statement.zip", "old-content".getBytes());
+
+        try (InputStream reader = Files.newInputStream(importDir.resolve("statement.zip"))) {
+            service.store("statement.zip", "new".getBytes());
+
+            assertThat(reader.readAllBytes()).isEqualTo("old-content".getBytes());
+        }
+        try (Stream<Path> files = Files.list(importDir)) {
+            assertThat(files).containsExactly(importDir.resolve("statement.zip"));
+        }
+    }
+
+    @Test
+    void shouldRejectHiddenFileNamesBecauseTheyAreNotImported() {
+        final CamtImportStorageService service = new CamtImportStorageService(tempDir.toString());
+
+        assertThatThrownBy(() -> service.store(".statement.zip", "content".getBytes()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
