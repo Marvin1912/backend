@@ -29,7 +29,7 @@ public class CamtFileParser {
             ZipEntry entry = zipInputStream.getNextEntry();
             if (entry != null) {
 
-                LOGGER.info("Reading file: " + entry);
+                LOGGER.info("Reading file: {}", StatementNames.mask(entry));
 
                 if (!entry.isDirectory()) {
                     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();

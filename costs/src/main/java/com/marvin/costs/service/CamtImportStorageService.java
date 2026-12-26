@@ -1,5 +1,6 @@
 package com.marvin.costs.service;
 
+import com.marvin.camt.parser.StatementNames;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -38,9 +39,9 @@ public class CamtImportStorageService {
         final Path target = resolveWithinImportDirectory(fileName);
         try {
             Files.write(target, content);
-            LOGGER.info("Stored uploaded CAMT file {} for import.", fileName);
+            LOGGER.info("Stored uploaded CAMT file {} for import.", StatementNames.mask(fileName));
         } catch (IOException e) {
-            LOGGER.error("Could not store uploaded CAMT file {}!", fileName, e);
+            LOGGER.error("Could not store uploaded CAMT file: {}", StatementNames.mask(e));
             throw new UncheckedIOException(e);
         }
     }

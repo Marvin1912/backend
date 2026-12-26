@@ -77,6 +77,6 @@ public abstract class AbstractCostImport<DTO, MEAS> {
         final WriteApiBlocking writeApi = influxDBClient.getWriteApiBlocking();
         writeApi.writeMeasurement(COSTS_BUCKET, WILDFLY_DOMAIN_ORG, WritePrecision.NS, measurement);
 
-        LOGGER.info("Successfully imported InfluxDB measurement: {}", measurement);
+        LOGGER.info("Successfully imported InfluxDB measurement: {}", measurement.getClass().getSimpleName());
     }
 }

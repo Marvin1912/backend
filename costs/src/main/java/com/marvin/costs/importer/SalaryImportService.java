@@ -52,7 +52,7 @@ public class SalaryImportService implements ImportService<SalaryDTO> {
                 )
                 .map(dto -> new SalaryDTO(dto.firstOfMonth(), dto.amount()))
                 .doOnNext(config -> importData(null, config))
-                .map(salary -> "Processed " + salary + "!");
+                .map(salary -> "Processed salary for " + salary.salaryDate() + "!");
     }
 
     @Override

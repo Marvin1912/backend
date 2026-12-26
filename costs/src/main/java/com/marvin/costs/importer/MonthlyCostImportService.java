@@ -66,7 +66,7 @@ public class MonthlyCostImportService implements ImportService<MonthlyCostDTO> {
                         )
                 )
                 .doOnNext(config -> importData(null, config))
-                .map(monthlyCostDTO -> "Processed " + monthlyCostDTO + "!");
+                .map(monthlyCostDTO -> "Processed monthly costs for " + monthlyCostDTO.costDate() + "!");
     }
 
     @Override
@@ -82,8 +82,7 @@ public class MonthlyCostImportService implements ImportService<MonthlyCostDTO> {
             final MonthlyCostEntity persistedState = persistedStateList.get();
             final BigDecimal persistedValue = persistedState.getValue();
             if (newValue.compareTo(persistedValue) > 0) {
-                LOGGER.info("Updated value of {} from {} to {}!", persistedState.getCostDate(),
-                        newValue, persistedValue);
+                LOGGER.info("Updated value of {}!", persistedState.getCostDate());
                 persistedState.setValue(newValue);
                 monthlyCostRepository.save(persistedState);
             }

@@ -28,14 +28,14 @@ public class SalaryImportIbansEnv implements Ibans {
 
     private Set<String> initIbans(final String property) {
         if (!StringUtils.hasText(property)) {
-            LOGGER.info("Initialized salary import IBANs with: {}!", Set.of());
+            LOGGER.info("Initialized salary import IBANs: none configured");
             return Set.of();
         }
         final Set<String> ibans = Arrays.stream(property.split(","))
                 .map(String::trim)
                 .filter(StringUtils::hasText)
                 .collect(Collectors.toUnmodifiableSet());
-        LOGGER.info("Initialized salary import IBANs with: {}!", ibans);
+        LOGGER.info("Initialized salary import IBANs: {} configured", ibans.size());
         return ibans;
     }
 

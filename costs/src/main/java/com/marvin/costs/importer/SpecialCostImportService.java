@@ -80,7 +80,7 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
                         )
                 )
                 .doOnNext(config -> selfReference.importData(null, config))
-                .map(specialCost -> "Processed " + specialCost + "!");
+                .map(specialCost -> "Processed special costs for " + specialCost.costDate() + "!");
     }
 
     @Override

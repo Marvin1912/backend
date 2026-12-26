@@ -4,6 +4,7 @@ import com.marvin.camt.maintenance.DataMaintainer;
 import com.marvin.camt.model.book_entry.BookingEntryDTO;
 import com.marvin.camt.parser.CamtFileParser;
 import com.marvin.camt.parser.DocumentUnmarshaller;
+import com.marvin.camt.parser.StatementNames;
 import com.marvin.costs.importer.DailyCostImportService;
 import com.marvin.costs.importer.MonthlyCostImportService;
 import com.marvin.costs.importer.SalaryImportService;
@@ -68,7 +69,7 @@ public class Delegator {
      */
     @EventListener(NewFileEvent.class)
     public void startUpWatchService(NewFileEvent newFileEvent) throws Exception {
-        LOGGER.info("Processing CAMT file: {}", newFileEvent.path().getFileName());
+        LOGGER.info("Processing CAMT file: {}", StatementNames.mask(newFileEvent.path().getFileName()));
 
         final Flux<BookingEntryDTO> bookingEntryStream = getBookingEntries(
                 Files.newInputStream(newFileEvent.path()))
