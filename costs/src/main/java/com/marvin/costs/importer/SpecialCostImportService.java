@@ -126,7 +126,12 @@ public class SpecialCostImportService implements ImportService<SpecialCostDTO> {
         specialCostEntryRepository.save(specialCostEntryEntity);
     }
 
-    /** What makes two entries of a month the same, with the amount as the database rounds it. */
+    /**
+     * What makes two entries of a month the same.
+     *
+     * @param description the description
+     * @param value       the amount, rounded as the database stores it
+     */
     private record EntryKey(String description, BigDecimal value) {
 
         static EntryKey of(String description, BigDecimal value) {
