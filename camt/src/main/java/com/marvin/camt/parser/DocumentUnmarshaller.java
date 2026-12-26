@@ -35,9 +35,9 @@ public class DocumentUnmarshaller {
 
     private static Flux<BookingEntryDTO> getBookingEntries(ReportEntry10 entry) {
 
-        var creditDebitCode = entry.getCdtDbtInd().value();
-        var entryInfo = entry.getAddtlNtryInf();
-        var bookingDate = entry.getBookgDt().getDt();
+        final var creditDebitCode = entry.getCdtDbtInd().value();
+        final var entryInfo = entry.getAddtlNtryInf();
+        final var bookingDate = entry.getBookgDt().getDt();
 
         return Flux.fromIterable(entry.getNtryDtls())
                 .flatMap(entryDetail -> getBookingEntries(creditDebitCode, entryInfo, bookingDate,
@@ -54,10 +54,10 @@ public class DocumentUnmarshaller {
     private static BookingEntryDTO getBookingEntry(EntryTransaction10 entryTransaction,
             String creditDebitCode, LocalDate bookingDate, String entryInfo) {
 
-        var amount = NullSafeUtil.eval(null, entryTransaction.getAmt(),
+        final var amount = NullSafeUtil.eval(null, entryTransaction.getAmt(),
                 ActiveOrHistoricCurrencyAndAmount::getValue);
 
-        String debitName = NullSafeUtil.eval(
+        final String debitName = NullSafeUtil.eval(
                 null,
                 entryTransaction.getRltdPties(),
                 TransactionParties6::getDbtr,
@@ -65,7 +65,7 @@ public class DocumentUnmarshaller {
                 PartyIdentification135::getNm
         );
 
-        String debitIban = NullSafeUtil.eval(
+        final String debitIban = NullSafeUtil.eval(
                 null,
                 entryTransaction.getRltdPties(),
                 TransactionParties6::getDbtrAcct,
@@ -73,7 +73,7 @@ public class DocumentUnmarshaller {
                 AccountIdentification4Choice::getIBAN
         );
 
-        String creditName = NullSafeUtil.eval(
+        final String creditName = NullSafeUtil.eval(
                 null,
                 entryTransaction.getRltdPties(),
                 TransactionParties6::getCdtr,
@@ -81,7 +81,7 @@ public class DocumentUnmarshaller {
                 PartyIdentification135::getNm
         );
 
-        String creditIban = NullSafeUtil.eval(
+        final String creditIban = NullSafeUtil.eval(
                 null,
                 entryTransaction.getRltdPties(),
                 TransactionParties6::getCdtrAcct,
@@ -89,7 +89,7 @@ public class DocumentUnmarshaller {
                 AccountIdentification4Choice::getIBAN
         );
 
-        String additionalInfo = NullSafeUtil.eval(
+        final String additionalInfo = NullSafeUtil.eval(
                 null,
                 entryTransaction.getRmtInf(),
                 RemittanceInformation16::getUstrds,
@@ -113,7 +113,7 @@ public class DocumentUnmarshaller {
     public Flux<BookingEntryDTO> unmarshallFile(Flux<ByteArrayOutputStream> zipFileStream)
             throws Exception {
 
-        JAXBContext jaxbContext = JAXBContext.newInstance(Document.class);
+        final JAXBContext jaxbContext = JAXBContext.newInstance(Document.class);
 
         return zipFileStream
                 .flatMap(file ->
@@ -125,10 +125,10 @@ public class DocumentUnmarshaller {
 
     private Flux<Document> readDocument(JAXBContext jaxbContext, ByteArrayOutputStream file) {
         return Mono.fromCallable(() -> {
-                    Unmarshaller jaxbUnmarshaller = jaxbContext.createUnmarshaller();
-                    return (Document) jaxbUnmarshaller.unmarshal(
-                            new ByteArrayInputStream(file.toByteArray()));
-                })
+            final Unmarshaller jaxbUnmarshaller = jaxbContext.createUnmarshaller();
+            return (Document) jaxbUnmarshaller.unmarshal(
+                    new ByteArrayInputStream(file.toByteArray()));
+        })
                 .subscribeOn(Schedulers.boundedElastic())
                 .flux();
     }

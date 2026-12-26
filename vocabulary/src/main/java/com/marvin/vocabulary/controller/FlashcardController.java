@@ -255,7 +255,7 @@ public class FlashcardController {
      */
     @GetMapping("/flashcards/{id}")
     public Mono<ResponseEntity<Flashcard>> getFlashcard(@PathVariable int id) {
-        FlashcardEntity flashcardEntity = flashcardService.get(id);
+        final FlashcardEntity flashcardEntity = flashcardService.get(id);
 
         if (flashcardEntity == null) {
             return Mono.just(ResponseEntity.notFound().build());
@@ -349,7 +349,7 @@ public class FlashcardController {
 
         return translateTextApi.translateText(translationRequest)
                 .flatMapMany(translationResponse -> {
-                    List<TranslateText200ResponseTranslationsInner> deepLTranslations = translationResponse.getTranslations();
+                    final List<TranslateText200ResponseTranslationsInner> deepLTranslations = translationResponse.getTranslations();
 
                     if (deepLTranslations == null || deepLTranslations.isEmpty()) {
                         return Flux.empty();

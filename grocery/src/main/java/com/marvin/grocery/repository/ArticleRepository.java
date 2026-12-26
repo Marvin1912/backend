@@ -37,7 +37,7 @@ public interface ArticleRepository extends JpaRepository<ArticleEntity, Long> {
      *
      * @param groupId the id of the article group being detached
      */
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE ArticleEntity a SET a.articleGroup = null WHERE a.articleGroup.id = :groupId")
     void clearArticleGroup(@Param("groupId") Long groupId);
 }

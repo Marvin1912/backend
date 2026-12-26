@@ -13,7 +13,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 public class BasicEntity {
 
     @Basic
-    @Column(name = "creation_date", nullable = false)
+    @Column(name = "creation_date", nullable = false, updatable = false)
     @CreationTimestamp
     private LocalDateTime creationDate;
 

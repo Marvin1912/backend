@@ -2,6 +2,7 @@ package com.marvin.nutrition.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.marvin.nutrition.configuration.FlywayConfig;
 import com.marvin.nutrition.entity.SportActivityEntity;
 import com.marvin.nutrition.entity.SportActivityType;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -20,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Repository integration test for {@link SportActivityEntity}. */
 @DataJpaTest
+@Import(FlywayConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
 class SportActivityRepositoryTest {

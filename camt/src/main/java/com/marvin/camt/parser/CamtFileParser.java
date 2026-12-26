@@ -26,14 +26,14 @@ public class CamtFileParser {
     private static void readNextZipEntry(ZipInputStream zipInputStream,
             SynchronousSink<ByteArrayOutputStream> sink) {
         try {
-            ZipEntry entry = zipInputStream.getNextEntry();
+            final ZipEntry entry = zipInputStream.getNextEntry();
             if (entry != null) {
 
                 LOGGER.info("Reading file: {}", StatementNames.mask(entry));
 
                 if (!entry.isDirectory()) {
-                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                    byte[] buffer = new byte[1024];
+                    final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    final byte[] buffer = new byte[1024];
                     int len;
                     while ((len = zipInputStream.read(buffer)) > 0) {
                         outputStream.write(buffer, 0, len);

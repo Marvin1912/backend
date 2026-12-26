@@ -53,7 +53,7 @@ public class DeckController {
      */
     @GetMapping("/decks/{id}")
     public Mono<ResponseEntity<Deck>> getDeck(@PathVariable int id) {
-        DeckEntity entity = deckService.get(id);
+        final DeckEntity entity = deckService.get(id);
         if (entity == null) {
             return Mono.just(ResponseEntity.notFound().build());
         }
@@ -67,7 +67,7 @@ public class DeckController {
      */
     @GetMapping("/decks")
     public Flux<Deck> getDecks() {
-        List<DeckEntity> decks = deckService.getAll();
+        final List<DeckEntity> decks = deckService.getAll();
         return Flux.fromIterable(decks).map(DeckController::toDto);
     }
 

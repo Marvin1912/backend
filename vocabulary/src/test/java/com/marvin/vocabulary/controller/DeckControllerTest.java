@@ -71,8 +71,8 @@ class DeckControllerTest {
 
     @Test
     void createDeckShouldReturnLocation() {
-        Deck input = new Deck(null, "new-deck");
-        DeckEntity saved = new DeckEntity(11, "new-deck", null);
+        final Deck input = new Deck(null, "new-deck");
+        final DeckEntity saved = new DeckEntity(11, "new-deck", null);
         when(deckService.create(any(Deck.class))).thenReturn(saved);
 
         webTestClient.post()
