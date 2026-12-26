@@ -3,6 +3,10 @@ package com.marvin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -42,6 +46,19 @@ class ClimateIT extends AbstractIntegrationTest {
 
         assertThat(forecast).hasSize(3);
         assertThat(wireMockRequests("/data/2.5/forecast")).hasSize(1);
+    }
+
+    @Test
+    void hourlyForecastTimesAreLocalTime() {
+        final Instant before = Instant.now();
+
+        final JsonNode forecast = parseJson(webTestClient.get().uri("/climate/forecast/hourly").accept(MediaType.APPLICATION_JSON).exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).returnResult().getResponseBody());
+
+        // Der Stub liefert als erste Zeit die volle Stunde von "jetzt + 15 h" in UTC.
+        final Instant first = LocalDateTime.parse(forecast.get(0).get("dateTime").asText()).atZone(ZoneId.of("Europe/Berlin")).toInstant();
+        assertThat(first).isBetween(before.plus(Duration.ofHours(14)).minusSeconds(60), Instant.now().plus(Duration.ofHours(15)));
     }
 
     @Test
