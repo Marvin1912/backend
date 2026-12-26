@@ -48,7 +48,21 @@ public class BackupTrackingService {
      * @param errorMessage the error message describing the failure
      */
     public void completeFailure(BackupRunEntity run, String errorMessage) {
-        run.setStatus("FAILED");
+        completeWithoutUpload(run, "FAILED", errorMessage);
+    }
+
+    /**
+     * Marks the given backup run as skipped: the file was deliberately not uploaded.
+     *
+     * @param run    the backup run entity to update
+     * @param reason why the file was not uploaded
+     */
+    public void completeSkipped(BackupRunEntity run, String reason) {
+        completeWithoutUpload(run, "SKIPPED", reason);
+    }
+
+    private void completeWithoutUpload(BackupRunEntity run, String status, String errorMessage) {
+        run.setStatus(status);
         run.setFinishedAt(LocalDateTime.now());
         run.setDurationMs(Duration.between(run.getStartedAt(), run.getFinishedAt()).toMillis());
         run.setUploadSuccess(false);

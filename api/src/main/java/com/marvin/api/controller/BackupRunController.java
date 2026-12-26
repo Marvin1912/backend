@@ -64,7 +64,7 @@ public class BackupRunController {
             @Parameter(description = "End date filter")
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
-            @Parameter(description = "Status filter (SUCCESS, FAILED, IN_PROGRESS)")
+            @Parameter(description = "Status filter (SUCCESS, FAILED, SKIPPED, IN_PROGRESS)")
             @RequestParam(required = false) String status,
             @Parameter(description = "Page size (default 20)")
             @RequestParam(defaultValue = "20") int limit,

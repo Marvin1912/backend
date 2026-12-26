@@ -41,11 +41,17 @@ public class Uploader {
         this.googleDrive = googleDrive;
     }
 
+    /**
+     * Uploads a single file into the given Google Drive folder.
+     *
+     * @param file            the file to upload
+     * @param driveFolderName the name of the target folder
+     * @throws UploadDisabledException if the uploader is switched off, so the file was not uploaded
+     */
     public void uploadFile(Path file, String driveFolderName) {
 
         if (!enabled) {
-            LOGGER.info("Upload is disabled!");
-            return;
+            throw new UploadDisabledException();
         }
 
         LOGGER.info("Going to upload file: {} to folder: {}!", file.getFileName(), driveFolderName);
