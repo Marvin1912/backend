@@ -10,6 +10,8 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("ReceiptParserService Tests")
 class ReceiptParserServiceTest {
@@ -218,4 +220,28 @@ class ReceiptParserServiceTest {
         assertEquals(1, apfel.quantity());
         assertEquals(new BigDecimal("2.09"), apfel.price());
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Müsli Bar", "Bar Seife", "Total Reiniger", "Gesamtkunstwerk Keks", "Gesamt Pflege Spülung", "Protein-Bar"})
+    @DisplayName("Should keep an article whose name contains a total keyword as a word")
+    void parse_ItemNameContainingTotalWord_IsKept(String name) {
+        final ParsedReceipt result = parserService.parse(name + "  1.49  2  2.98");
+
+        assertEquals(1, result.items().size());
+        assertEquals(name, result.items().get(0).name());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "SUMME EUR 12,34", "Bar 20,00", "Gesamt 12,34",
+        "SUMME  12.34  1  12.34", "Summe EUR  12.34  1  12.34", "Gesamtbetrag  12.34  1  12.34", "TOTAL  12.34  1  12.34",
+        "Zwischensumme  12.34  1  12.34", "Zu zahlen  12.34  1  12.34", "Bar  20.00  1  20.00", "Gegeben Bar  20.00  1  20.00",
+        "EC-Karte  12.34  1  12.34", "MwSt  0.81  1  0.81", "MwSt 7%  0.81  1  0.81", "inkl. MwSt A 19,0 %  0.81  1  0.81",
+        "Summe (3 Artikel):  12.34  1  12.34", "USt  0.81  1  0.81"})
+    @DisplayName("Should exclude total and payment lines, also when formatted like an item")
+    void parse_TotalOrPaymentLine_IsExcluded(String line) {
+        assertTrue(parserService.parse(line).items().isEmpty());
+    }
 }
+
