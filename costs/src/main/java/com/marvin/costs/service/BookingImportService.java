@@ -1,11 +1,14 @@
 package com.marvin.costs.service;
 
+import com.marvin.camt.model.balance.AccountBalanceDTO;
 import com.marvin.camt.model.book_entry.BookingEntryDTO;
+import com.marvin.costs.entity.AccountBalanceEntity;
 import com.marvin.costs.entity.BookingEntity;
 import com.marvin.costs.importer.DailyCostImportService;
 import com.marvin.costs.importer.MonthlyCostImportService;
 import com.marvin.costs.importer.SalaryImportService;
 import com.marvin.costs.importer.SpecialCostImportService;
+import com.marvin.costs.repository.AccountBalanceRepository;
 import com.marvin.costs.repository.BookingRepository;
 import java.time.YearMonth;
 import java.util.List;
@@ -26,6 +29,7 @@ public class BookingImportService {
     private static final Logger LOGGER = LoggerFactory.getLogger(BookingImportService.class);
 
     private final BookingRepository bookingRepository;
+    private final AccountBalanceRepository accountBalanceRepository;
     private final MonthlyCostImportService monthlyCostImportService;
     private final SpecialCostImportService specialCostImportService;
     private final SalaryImportService salaryImportService;
@@ -35,6 +39,7 @@ public class BookingImportService {
      * Constructs a new {@code BookingImportService}.
      *
      * @param bookingRepository        the repository of the imported bookings
+     * @param accountBalanceRepository the repository of the account balances
      * @param monthlyCostImportService the monthly cost import service
      * @param specialCostImportService the special cost import service
      * @param salaryImportService      the salary import service
@@ -42,16 +47,30 @@ public class BookingImportService {
      */
     public BookingImportService(
             BookingRepository bookingRepository,
+            AccountBalanceRepository accountBalanceRepository,
             MonthlyCostImportService monthlyCostImportService,
             SpecialCostImportService specialCostImportService,
             SalaryImportService salaryImportService,
             DailyCostImportService dailyCostImportService
     ) {
         this.bookingRepository = bookingRepository;
+        this.accountBalanceRepository = accountBalanceRepository;
         this.monthlyCostImportService = monthlyCostImportService;
         this.specialCostImportService = specialCostImportService;
         this.salaryImportService = salaryImportService;
         this.dailyCostImportService = dailyCostImportService;
+    }
+
+    /**
+     * Imports the bookings and account balances of one file, completely or not at all.
+     *
+     * @param documents the bookings of each statement document of the file
+     * @param balances  the closing balances of the file; they replace stored ones of the same account and day
+     */
+    @Transactional
+    public void importStatements(List<List<BookingEntryDTO>> documents, List<AccountBalanceDTO> balances) {
+        balances.forEach(this::store);
+        importStatements(documents);
     }
 
     /**
@@ -80,6 +99,14 @@ public class BookingImportService {
         specialCostImportService.importSpecialCost(known).doOnNext(LOGGER::info).blockLast();
         salaryImportService.importSalary(known).doOnNext(LOGGER::info).blockLast();
         dailyCostImportService.importDailyCost(known).doOnNext(LOGGER::info).blockLast();
+    }
+
+    private void store(AccountBalanceDTO balance) {
+        final AccountBalanceEntity entity = accountBalanceRepository
+                .findByAccountIdAndBalanceDate(balance.accountId(), balance.balanceDate())
+                .orElseGet(() -> new AccountBalanceEntity(balance.accountId(), balance.balanceDate()));
+        entity.setBalance(balance.amount(), balance.currency());
+        accountBalanceRepository.save(entity);
     }
 
     private void store(Map<String, BookingEntryDTO> bookings) {
