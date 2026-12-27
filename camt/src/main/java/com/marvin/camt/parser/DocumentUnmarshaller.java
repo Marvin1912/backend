@@ -1,26 +1,35 @@
 package com.marvin.camt.parser;
 
+import com.marvin.camt.model.balance.AccountBalanceDTO;
 import com.marvin.camt.model.book_entry.BookingEntryDTO;
 import com.marvin.camt.model.book_entry.CreditDebitCodeDTO;
 import com.marvin.common.util.NullSafeUtil;
 import iso.std.iso._20022.tech.xsd.camt_052_001.AccountIdentification4Choice;
 import iso.std.iso._20022.tech.xsd.camt_052_001.AccountReport25;
 import iso.std.iso._20022.tech.xsd.camt_052_001.ActiveOrHistoricCurrencyAndAmount;
+import iso.std.iso._20022.tech.xsd.camt_052_001.BalanceType10Choice;
+import iso.std.iso._20022.tech.xsd.camt_052_001.BalanceType13;
 import iso.std.iso._20022.tech.xsd.camt_052_001.CashAccount38;
+import iso.std.iso._20022.tech.xsd.camt_052_001.CashAccount39;
+import iso.std.iso._20022.tech.xsd.camt_052_001.CashBalance8;
+import iso.std.iso._20022.tech.xsd.camt_052_001.DateAndDateTime2Choice;
 import iso.std.iso._20022.tech.xsd.camt_052_001.Document;
 import iso.std.iso._20022.tech.xsd.camt_052_001.EntryTransaction10;
+import iso.std.iso._20022.tech.xsd.camt_052_001.GenericAccountIdentification1;
 import iso.std.iso._20022.tech.xsd.camt_052_001.Party40Choice;
 import iso.std.iso._20022.tech.xsd.camt_052_001.PartyIdentification135;
 import iso.std.iso._20022.tech.xsd.camt_052_001.RemittanceInformation16;
 import iso.std.iso._20022.tech.xsd.camt_052_001.ReportEntry10;
 import iso.std.iso._20022.tech.xsd.camt_052_001.TransactionParties6;
 import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -28,6 +37,9 @@ import reactor.core.scheduler.Schedulers;
 
 @Component
 public class DocumentUnmarshaller {
+
+    /** ISO 20022 code of the booked balance at the end of a day. */
+    private static final String CLOSING_BOOKED = "CLBD";
 
     private static Flux<BookingEntryDTO> getBookingEntries(AccountReport25 accountReport) {
         return Flux.fromIterable(accountReport.getNtries())
@@ -114,6 +126,47 @@ public class DocumentUnmarshaller {
                 additionalInfo,
                 bankReference
         );
+    }
+
+    private static Stream<AccountBalanceDTO> getClosingBalances(AccountReport25 accountReport) {
+        final AccountIdentification4Choice account =
+                NullSafeUtil.eval(null, accountReport.getAcct(), CashAccount39::getId);
+        final String iban = NullSafeUtil.eval(null, account, AccountIdentification4Choice::getIBAN);
+        final String accountId = iban != null ? iban : NullSafeUtil.eval(
+                null, account, AccountIdentification4Choice::getOthr, GenericAccountIdentification1::getId);
+        if (accountId == null) {
+            return Stream.empty();
+        }
+        return accountReport.getBals().stream()
+                .filter(balance -> CLOSING_BOOKED.equals(NullSafeUtil.eval(null, balance.getTp(),
+                        BalanceType13::getCdOrPrtry, BalanceType10Choice::getCd)))
+                .map(balance -> getAccountBalance(accountId, balance));
+    }
+
+    private static AccountBalanceDTO getAccountBalance(String accountId, CashBalance8 balance) {
+        final DateAndDateTime2Choice date = balance.getDt();
+        final BigDecimal amount = balance.getAmt().getValue();
+        return new AccountBalanceDTO(
+                accountId,
+                date.getDt() != null ? date.getDt() : date.getDtTm().toLocalDate(),
+                CreditDebitCodeDTO.fromValue(balance.getCdtDbtInd().value()) == CreditDebitCodeDTO.DBIT
+                        ? amount.negate() : amount,
+                balance.getAmt().getCcy());
+    }
+
+    /**
+     * Reads the closing balances of a statement document. Reports which do not name their account are skipped.
+     *
+     * @param file the XML document
+     * @return the closing balances, empty if the bank sends none
+     * @throws JAXBException if the document cannot be read
+     */
+    public List<AccountBalanceDTO> readClosingBalances(ByteArrayOutputStream file) throws JAXBException {
+        final Document document = (Document) JAXBContext.newInstance(Document.class).createUnmarshaller()
+                .unmarshal(new ByteArrayInputStream(file.toByteArray()));
+        return document.getBkToCstmrAcctRpt().getRpts().stream()
+                .flatMap(DocumentUnmarshaller::getClosingBalances)
+                .toList();
     }
 
     public Flux<BookingEntryDTO> unmarshallFile(Flux<ByteArrayOutputStream> zipFileStream)
