@@ -1,6 +1,7 @@
 package com.marvin.costs.service;
 
 import com.marvin.camt.maintenance.DataMaintainer;
+import com.marvin.camt.model.balance.AccountBalanceDTO;
 import com.marvin.camt.model.book_entry.BookingEntryDTO;
 import com.marvin.camt.parser.CamtFileParser;
 import com.marvin.camt.parser.DocumentUnmarshaller;
@@ -59,25 +60,38 @@ public class Delegator {
     @EventListener(NewFileEvent.class)
     public void importFile(NewFileEvent newFileEvent) throws Exception {
         LOGGER.info("Processing CAMT file: {}", StatementNames.mask(newFileEvent.path().getFileName()));
-        bookingImportService.importStatements(readStatements(newFileEvent.path()));
+        final Statements statements = readStatements(newFileEvent.path());
+        bookingImportService.importStatements(statements.bookings(), statements.balances());
     }
 
-    private List<List<BookingEntryDTO>> readStatements(Path path) throws Exception {
+    private Statements readStatements(Path path) throws Exception {
         // Reads the central directory, which a truncated file or a file of another type does not have
         new ZipFile(path.toFile()).close();
 
         final List<List<BookingEntryDTO>> documents = new ArrayList<>();
+        final List<AccountBalanceDTO> balances = new ArrayList<>();
         try (InputStream inputStream = Files.newInputStream(path)) {
             for (final var file : camtFileParser.unzipFile(inputStream).toIterable()) {
                 documents.add(documentUnmarshaller.unmarshallFile(Flux.just(file))
                         .concatMap(maintainer::maintainData)
                         .collectList()
                         .block());
+                balances.addAll(documentUnmarshaller.readClosingBalances(file));
             }
         }
         if (documents.isEmpty()) {
             throw new IOException("The file contains no statement");
         }
-        return documents;
+        return new Statements(documents, balances);
+    }
+
+    /**
+     * The content of a file.
+     *
+     * @param bookings the bookings of each statement document
+     * @param balances the closing balances of all documents
+     */
+    private record Statements(List<List<BookingEntryDTO>> bookings, List<AccountBalanceDTO> balances) {
+
     }
 }

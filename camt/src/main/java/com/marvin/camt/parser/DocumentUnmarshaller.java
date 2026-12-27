@@ -26,6 +26,7 @@ import jakarta.xml.bind.JAXBException;
 import jakarta.xml.bind.Unmarshaller;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -159,11 +160,16 @@ public class DocumentUnmarshaller {
      *
      * @param file the XML document
      * @return the closing balances, empty if the bank sends none
-     * @throws JAXBException if the document cannot be read
+     * @throws IOException if the document cannot be read
      */
-    public List<AccountBalanceDTO> readClosingBalances(ByteArrayOutputStream file) throws JAXBException {
-        final Document document = (Document) JAXBContext.newInstance(Document.class).createUnmarshaller()
-                .unmarshal(new ByteArrayInputStream(file.toByteArray()));
+    public List<AccountBalanceDTO> readClosingBalances(ByteArrayOutputStream file) throws IOException {
+        final Document document;
+        try {
+            document = (Document) JAXBContext.newInstance(Document.class).createUnmarshaller()
+                    .unmarshal(new ByteArrayInputStream(file.toByteArray()));
+        } catch (JAXBException e) {
+            throw new IOException("The statement cannot be read", e);
+        }
         return document.getBkToCstmrAcctRpt().getRpts().stream()
                 .flatMap(DocumentUnmarshaller::getClosingBalances)
                 .toList();
