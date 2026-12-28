@@ -80,6 +80,17 @@ class ArticleControllerTest {
     }
 
     @Test
+    @DisplayName("Should return all article groups as a Flux")
+    void listGroups_ReturnsFluxOfGroups() {
+        final ArticleGroupDTO dto = new ArticleGroupDTO(3L, "Dairy");
+        when(articleManagementService.findAllGroups()).thenReturn(Flux.just(dto));
+
+        StepVerifier.create(articleController.listGroups())
+                .expectNext(dto)
+                .verifyComplete();
+    }
+
+    @Test
     @DisplayName("Should return 201 with the created group")
     void createGroup_ValidRequest_Returns201() {
         final ArticleGroupDTO dto = new ArticleGroupDTO(3L, "Dairy");

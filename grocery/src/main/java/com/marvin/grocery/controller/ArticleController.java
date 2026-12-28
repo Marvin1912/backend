@@ -97,6 +97,27 @@ public class ArticleController {
     }
 
     /**
+     * Lists all article groups, including groups no article is assigned to.
+     *
+     * @return a Flux emitting all article group DTOs
+     */
+    @GetMapping("/article-groups")
+    @Operation(
+            summary = "List all article groups",
+            description = "Returns every article group, including groups that no article is assigned to.",
+            responses = {
+                @ApiResponse(
+                        responseCode = "200",
+                        description = "Article group list returned",
+                        content = @Content(array = @ArraySchema(schema = @Schema(implementation = ArticleGroupDTO.class)))
+                )
+            }
+    )
+    public Flux<ArticleGroupDTO> listGroups() {
+        return articleManagementService.findAllGroups();
+    }
+
+    /**
      * Creates a new article group.
      *
      * @param request the fields for the new group
