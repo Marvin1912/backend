@@ -69,6 +69,18 @@ public class ArticleManagementService {
     }
 
     /**
+     * Lists all article groups, including groups no article is assigned to.
+     *
+     * @return a Flux emitting one group DTO per stored group
+     */
+    public Flux<ArticleGroupDTO> findAllGroups() {
+        return Mono.fromCallable(() -> articleGroupRepository.findAll().stream()
+                .map(articleGroupMapper::toArticleGroupDTO)
+                .toList()
+        ).subscribeOn(Schedulers.boundedElastic()).flatMapIterable(Function.identity());
+    }
+
+    /**
      * Assigns the given article to the given group, or clears the assignment when groupId is null.
      * Emits {@link NoSuchElementException} if the article does not exist, or if a non-null groupId
      * does not reference an existing group.

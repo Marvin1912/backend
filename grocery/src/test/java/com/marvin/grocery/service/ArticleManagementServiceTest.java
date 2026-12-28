@@ -109,6 +109,18 @@ class ArticleManagementServiceTest {
     }
 
     @Test
+    @DisplayName("Should list every group, including groups without articles")
+    void findAllGroups_ReturnsAllGroups() {
+        final ArticleGroupDTO dto = new ArticleGroupDTO(3L, "Dairy");
+        when(articleGroupRepository.findAll()).thenReturn(List.of(group));
+        when(articleGroupMapper.toArticleGroupDTO(group)).thenReturn(dto);
+
+        StepVerifier.create(articleManagementService.findAllGroups())
+                .expectNext(dto)
+                .verifyComplete();
+    }
+
+    @Test
     @DisplayName("Should assign the article to the given group")
     void assignGroup_ArticleAndGroupExist_AssignsGroup() {
         when(articleRepository.findById(1L)).thenReturn(Optional.of(article));
