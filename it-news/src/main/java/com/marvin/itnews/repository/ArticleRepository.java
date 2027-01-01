@@ -32,8 +32,21 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
             String category, String source, boolean isRead, Pageable pageable
     );
 
+    /**
+     * Deletes all articles that are older than the retention of their source. The retention is the largest value of the
+     * feed configs named like the source; without such a feed config the default applies.
+     *
+     * @param now         the reference time
+     * @param defaultDays retention in days for sources without a feed config
+     * @return number of deleted articles
+     */
     @Modifying
-    @Query("DELETE FROM Article a WHERE a.publishedAt < :cutoff")
-    int deleteArticlesOlderThan(LocalDateTime cutoff);
+    @Query(value = """
+            DELETE FROM it_news.article a
+            WHERE a.published_at < CAST(:now AS TIMESTAMP) - INTERVAL '1 day' * COALESCE(
+                (SELECT MAX(f.retention_days) FROM it_news.feed_config f WHERE f.name = a.source),
+                :defaultDays)
+            """, nativeQuery = true)
+    int deleteExpiredArticles(LocalDateTime now, int defaultDays);
 
 }

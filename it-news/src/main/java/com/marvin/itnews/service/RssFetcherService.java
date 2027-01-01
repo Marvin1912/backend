@@ -4,6 +4,7 @@ import com.marvin.itnews.entity.Article;
 import com.marvin.itnews.entity.FeedConfig;
 import com.marvin.itnews.repository.ArticleRepository;
 import com.marvin.itnews.repository.FeedConfigRepository;
+import com.rometools.rome.feed.synd.SyndContent;
 import com.rometools.rome.feed.synd.SyndEntry;
 import com.rometools.rome.feed.synd.SyndFeed;
 import com.rometools.rome.io.SyndFeedInput;
@@ -17,6 +18,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -102,38 +105,38 @@ public class RssFetcherService {
         if (link == null || articleRepository.existsByLink(link)) {
             return false;
         }
-        final LocalDateTime publishedAt = toLocalDateTime(entry.getPublishedDate());
-        if (publishedAt.isBefore(LocalDateTime.now().minusWeeks(1))) {
+        final LocalDateTime publishedAt = resolvePublishedAt(entry);
+        if (publishedAt.isBefore(LocalDateTime.now().minusDays(feedConfig.getRetentionDays()))) {
             return false;
         }
-        final Article article = buildArticle(entry, feedConfig);
+        final Article article = buildArticle(entry, feedConfig, publishedAt);
         articleRepository.save(article);
         return true;
     }
 
-    private Article buildArticle(SyndEntry entry, FeedConfig feedConfig) {
+    private Article buildArticle(SyndEntry entry, FeedConfig feedConfig, LocalDateTime publishedAt) {
         final Article article = new Article();
         article.setTitle(entry.getTitle());
         article.setDescription(extractDescription(entry));
         article.setLink(entry.getLink());
         article.setSource(feedConfig.getName());
         article.setCategory(feedConfig.getCategory());
-        article.setPublishedAt(toLocalDateTime(entry.getPublishedDate()));
+        article.setPublishedAt(publishedAt);
         article.setFetchedAt(LocalDateTime.now());
         return article;
     }
 
     private String extractDescription(SyndEntry entry) {
-        if (entry.getDescription() == null) {
-            return null;
-        }
-        return stripAndTruncate(entry.getDescription().getValue());
+        return Stream.concat(Stream.ofNullable(entry.getDescription()), entry.getContents().stream())
+            .map(SyndContent::getValue)
+            .filter(Objects::nonNull)
+            .map(this::stripAndTruncate)
+            .filter(text -> !text.isBlank())
+            .findFirst()
+            .orElse(null);
     }
 
     private String stripAndTruncate(String text) {
-        if (text == null) {
-            return null;
-        }
         final String clean = text.replaceAll("<[^>]*>", "").trim();
         if (clean.length() > MAX_DESCRIPTION_LENGTH) {
             return clean.substring(0, MAX_DESCRIPTION_LENGTH);
@@ -141,7 +144,8 @@ public class RssFetcherService {
         return clean;
     }
 
-    private LocalDateTime toLocalDateTime(Date date) {
+    private LocalDateTime resolvePublishedAt(SyndEntry entry) {
+        final Date date = entry.getPublishedDate() != null ? entry.getPublishedDate() : entry.getUpdatedDate();
         if (date == null) {
             return LocalDateTime.now();
         }

@@ -21,6 +21,9 @@ import org.hibernate.envers.Audited;
 @Audited
 public class FeedConfig {
 
+    /** Retention in days for feeds without an explicit value. */
+    public static final int DEFAULT_RETENTION_DAYS = 7;
+
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "feed_config_id_gen")
     @SequenceGenerator(
@@ -42,6 +45,9 @@ public class FeedConfig {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    @Column(name = "retention_days", nullable = false)
+    private int retentionDays = DEFAULT_RETENTION_DAYS;
 
     @Override
     public boolean equals(Object o) {
