@@ -100,7 +100,12 @@ public class FeedConfigService {
         feedConfigRepository.deleteById(id);
     }
 
-    /** Keeps the current value (the default for new feeds) if the request does not contain one. */
+    /**
+     * Keeps the current value (the default for new feeds) if the request does not contain one.
+     *
+     * @param feedConfig the entity to change
+     * @param dto        the requested feed config data
+     */
     private void applyRetention(FeedConfig feedConfig, FeedSourceDTO dto) {
         if (dto.retentionDays() != null) {
             feedConfig.setRetentionDays(dto.retentionDays());
