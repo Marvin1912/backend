@@ -60,6 +60,7 @@ public class FeedConfigService {
         feedConfig.setUrl(dto.url());
         feedConfig.setCategory(dto.category());
         feedConfig.setActive(dto.active());
+        applyRetention(feedConfig, dto);
         final FeedConfig saved = feedConfigRepository.save(feedConfig);
         return articleMapper.toFeedSourceDTO(saved);
     }
@@ -80,6 +81,7 @@ public class FeedConfigService {
         feedConfig.setUrl(dto.url());
         feedConfig.setCategory(dto.category());
         feedConfig.setActive(dto.active());
+        applyRetention(feedConfig, dto);
         final FeedConfig saved = feedConfigRepository.save(feedConfig);
         return articleMapper.toFeedSourceDTO(saved);
     }
@@ -96,6 +98,13 @@ public class FeedConfigService {
             throw new EntityNotFoundException("FeedConfig not found: " + id);
         }
         feedConfigRepository.deleteById(id);
+    }
+
+    /** Keeps the current value (the default for new feeds) if the request does not contain one. */
+    private void applyRetention(FeedConfig feedConfig, FeedSourceDTO dto) {
+        if (dto.retentionDays() != null) {
+            feedConfig.setRetentionDays(dto.retentionDays());
+        }
     }
 
 }
