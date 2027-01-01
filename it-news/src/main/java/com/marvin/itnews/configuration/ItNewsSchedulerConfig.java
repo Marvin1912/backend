@@ -1,5 +1,6 @@
 package com.marvin.itnews.configuration;
 
+import com.marvin.itnews.entity.FeedConfig;
 import com.marvin.itnews.repository.ArticleRepository;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -45,9 +46,9 @@ public class ItNewsSchedulerConfig {
     }
 
     private void startCleanUpOldArticles() {
-        final LocalDateTime cutoff = LocalDateTime.now().minusWeeks(1);
-        log.info("Cleaning up articles older than {}", cutoff);
-        final int deleted = articleRepository.deleteArticlesOlderThan(cutoff);
+        final LocalDateTime now = LocalDateTime.now();
+        log.info("Cleaning up articles that exceed the retention of their feed at {}", now);
+        final int deleted = articleRepository.deleteExpiredArticles(now, FeedConfig.DEFAULT_RETENTION_DAYS);
         log.info("Deleted {} old articles", deleted);
     }
 
