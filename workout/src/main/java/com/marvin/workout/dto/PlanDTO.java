@@ -1,5 +1,6 @@
 package com.marvin.workout.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -17,6 +18,7 @@ import java.util.UUID;
  * @param updatedAt when the plan was last changed
  * @param deletedAt when the plan was deleted, or {@code null}
  */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public record PlanDTO(
         @NotNull(message = "ID fehlt") UUID id,
         @NotNull(message = "Name fehlt") @Size(min = 1, max = 120, message = "Name muss 1 bis 120 Zeichen lang sein") String name,

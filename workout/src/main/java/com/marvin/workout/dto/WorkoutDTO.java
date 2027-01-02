@@ -1,5 +1,6 @@
 package com.marvin.workout.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,6 +20,7 @@ import java.util.UUID;
  * @param updatedAt  when the workout was last changed
  * @param deletedAt  when the workout was deleted, or {@code null}
  */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public record WorkoutDTO(
         @NotNull(message = "ID fehlt") UUID id,
         UUID planId,

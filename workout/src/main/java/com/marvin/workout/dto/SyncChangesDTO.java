@@ -1,5 +1,6 @@
 package com.marvin.workout.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Objects;
 
@@ -10,6 +11,7 @@ import java.util.Objects;
  * @param plans     the plans
  * @param workouts  the workouts
  */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public record SyncChangesDTO(List<ExerciseDTO> exercises, List<PlanDTO> plans, List<WorkoutDTO> workouts) {
 
     /** Replaces missing lists with empty ones. */

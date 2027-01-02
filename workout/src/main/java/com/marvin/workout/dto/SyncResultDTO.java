@@ -1,5 +1,6 @@
 package com.marvin.workout.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.UUID;
 
 /**
@@ -9,5 +10,6 @@ import java.util.UUID;
  * @param status the outcome
  * @param reason why the change was rejected, or {@code null}
  */
+@JsonInclude(JsonInclude.Include.ALWAYS)
 public record SyncResultDTO(UUID id, SyncStatus status, String reason) {
 }
