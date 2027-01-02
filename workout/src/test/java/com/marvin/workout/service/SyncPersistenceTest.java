@@ -139,7 +139,7 @@ class SyncPersistenceTest extends AbstractWorkoutDatabaseTest {
 
     // PostgreSQL stores timestamps up to the year 294276 only.
     @ParameterizedTest
-    @ValueSource(strings = {"+300000-01-01T00:00:00Z", "+999999999-12-31T23:59:59Z"})
+    @ValueSource(strings = {"+300000-01-01T00:00:00Z", "+584556046-01-01T00:00:00Z", "+999999999-12-31T23:59:59Z"})
     void rejectsTimestampAboveDatabaseRange(final String updatedAt) {
         final ExerciseDTO other = new ExerciseDTO(UUID.randomUUID(), "Dips", null, null, T1, null);
 
@@ -152,16 +152,14 @@ class SyncPersistenceTest extends AbstractWorkoutDatabaseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"2027-07-01T10:00:00.123456Z", "2027-03-28T01:30:00.000001Z", "1969-12-31T23:59:59.999999Z", "-0044-03-15T12:00:00Z"})
+    @ValueSource(strings = {"2027-07-01T10:00:00.123456Z", "2027-03-28T01:30:00.000001Z", "1969-12-31T23:59:59.999999Z", "1500-01-01T00:00:00Z"})
     void keepsMicrosecondsOfTimestamps(final String value) {
         final Instant timestamp = Instant.parse(value);
         final WorkoutDTO workout = new WorkoutDTO(ID, null, "Beine", timestamp, timestamp, List.of(), timestamp, timestamp);
 
         assertThat(sendWorkouts(workout).changes().workouts()).containsExactly(workout);
-        if (timestamp.isAfter(Instant.EPOCH)) {
-            assertThat(rows("SELECT started_at = '" + value + "' AND finished_at = started_at AND updated_at = started_at "
-                    + "AND deleted_at = started_at FROM workout.workout")).containsExactly("t");
-        }
+        assertThat(rows("SELECT started_at = '" + value + "' AND finished_at = started_at AND updated_at = started_at "
+                + "AND deleted_at = started_at FROM workout.workout")).containsExactly("t");
     }
 
     @Test
