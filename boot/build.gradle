@@ -17,6 +17,7 @@ dependencies {
     implementation project(':climate')
     implementation project(':grocery')
     implementation project(':nutrition')
+    implementation project(':workout')
 }
 
 // Integrationstests: @SpringBootTest gegen die lokale docker-compose-it.yaml-Umgebung (siehe CLAUDE.md).
