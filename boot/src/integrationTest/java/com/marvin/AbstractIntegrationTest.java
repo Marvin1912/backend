@@ -43,7 +43,7 @@ public abstract class AbstractIntegrationTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String SCHEMAS = "'plants','it_news','vocabulary','dictionary','finance','exports','images',"
-            + "'mental_arithmetic','grocery','nutrition'";
+            + "'mental_arithmetic','grocery','nutrition','workout'";
     /** Per Migration befuellte Referenzdaten, die beim Leeren der Tabellen erhalten bleiben. */
     private static final Set<String> REFERENCE_TABLES = Set.of(
             "it_news.feed_config", "it_news.feed_config_aud",

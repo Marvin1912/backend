@@ -146,6 +146,19 @@ services:
       flyway-grocery:
         condition: service_completed_successfully
 
+  flyway-workout:
+    <<: *flyway
+    command: migrate
+    environment:
+      <<: *flyway-env
+      FLYWAY_SCHEMAS: workout
+      FLYWAY_TABLE: flyway_schema_history_workout
+    volumes:
+      - ./workout/src/main/resources/db/migration/workout:/flyway/sql:ro
+    depends_on:
+      flyway-nutrition:
+        condition: service_completed_successfully
+
   # Biegt die per Migration eingespielten Feed-URLs auf WireMock um (die Anwendung laeuft auf dem Host).
   seed:
     image: postgres:15
@@ -159,7 +172,7 @@ services:
       - -c
       - for f in /seed/*.sql; do psql -h postgres -U marvin -d costs -v ON_ERROR_STOP=1 -f "$$f" || exit 1; done
     depends_on:
-      flyway-nutrition:
+      flyway-workout:
         condition: service_completed_successfully
 
   influxdb:
