@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Key of a {@link WorkoutSetEntity}.
  *
- * @param workoutId           the workout id
+ * @param workoutId        the workout id
  * @param exercisePosition the position of the exercise within the workout
  * @param position         the position of the set within the exercise
  */

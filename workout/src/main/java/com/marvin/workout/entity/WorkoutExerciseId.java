@@ -8,8 +8,8 @@ import java.util.UUID;
 /**
  * Key of a {@link WorkoutExerciseEntity}.
  *
- * @param workoutId   the workout id
- * @param position the position of the exercise within the workout
+ * @param workoutId the workout id
+ * @param position  the position of the exercise within the workout
  */
 @Embeddable
 public record WorkoutExerciseId(

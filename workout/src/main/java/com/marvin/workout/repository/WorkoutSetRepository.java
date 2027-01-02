@@ -5,14 +5,13 @@ import com.marvin.workout.entity.WorkoutSetId;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data JPA repository for {@link WorkoutSetEntity}. */
 @Repository("workoutWorkoutSetRepository")
-public interface WorkoutSetRepository extends JpaRepository<WorkoutSetEntity, WorkoutSetId> {
+public interface WorkoutSetRepository extends ChildRepository<WorkoutSetEntity, WorkoutSetId> {
 
     /**
      * Loads the sets of several workouts with a single statement.
