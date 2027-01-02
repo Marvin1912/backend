@@ -43,7 +43,7 @@ This is a **multi-module Gradle monolith** using Spring Boot with an orthogonal 
 
 ### Core Modules
 
-- **boot** - Application entry point (`com.marvin.Application`). Aggregates all 16 modules, enables scheduling. Only module that produces a bootJar.
+- **boot** - Application entry point (`com.marvin.Application`). Aggregates all 17 modules, enables scheduling. Only module that produces a bootJar.
 - **common** - Shared utilities (JacksonMapper, DTOs, NullSafeUtil). No dependencies of its own.
 - **api** - REST API facade and orchestration layer. Depends on costs, backup, uploader, camt.
 
@@ -69,6 +69,7 @@ Self-contained vertical slices, each with own Flyway migrations in separate sche
 - **image-server** - Image upload/storage and retrieval service.
 - **climate** - Temperature/climate readings. Depends on influxdb.
 - **grocery** - Receipt/grocery tracking with Tesseract OCR (`tess4j`) and receipt parsing. Depends on costs; owns Flyway migrations.
+- **workout** - Server side of the offline gym tracker: idempotent sync of exercises, training plans and workouts plus exercise images. Owns Flyway migrations.
 
 ### Legacy (not in settings.gradle)
 

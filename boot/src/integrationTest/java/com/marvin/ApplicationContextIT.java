@@ -21,7 +21,8 @@ class ApplicationContextIT extends AbstractIntegrationTest {
             "images.flyway_schema_history_images",
             "mental_arithmetic.flyway_schema_history_mental_arithmetic",
             "grocery.flyway_schema_history_grocery",
-            "nutrition.flyway_schema_history_nutrition");
+            "nutrition.flyway_schema_history_nutrition",
+            "workout.flyway_schema_history_workout");
 
     @Autowired
     private ApplicationContext context;
