@@ -30,8 +30,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@ExtendWith(OutputCaptureExtension.class)
 class SyncServiceTest extends AbstractWorkoutDatabaseTest {
 
     private static final Instant T1 = Instant.parse("2027-01-01T10:00:00Z");
@@ -40,6 +46,9 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
 
     @Autowired
     private SyncService service;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void storesAndReturnsAllTypes() {
@@ -151,7 +160,7 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
     }
 
     @Test
-    void databaseErrorDoesNotBlockOthers() {
+    void databaseErrorDoesNotBlockOthers(final CapturedOutput output) {
         final ExerciseDTO unstorable = exercise("Null\u0000Zeichen", T1);
 
         final SyncResponse response = send(List.of(exercise("A", T1), unstorable, exercise("B", T1)), List.of(), List.of());
@@ -160,6 +169,7 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
                 .containsExactly(SyncStatus.APPLIED, SyncStatus.REJECTED, SyncStatus.APPLIED);
         assertThat(response.results().get(1)).isEqualTo(new SyncResultDTO(unstorable.id(), SyncStatus.REJECTED, "Speichern fehlgeschlagen"));
         assertThat(count("exercise")).isEqualTo(2);
+        assertThat(output).contains("ERROR").contains("Storing record " + unstorable.id() + " failed");
     }
 
     @Test
@@ -222,6 +232,46 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
 
         assertThat(pageSizes).containsExactly(50, 50, 20);
         assertThat(ids).hasSize(120);
+    }
+
+    @Test
+    void pageBoundariesRunThroughMixedTypes() {
+        final List<UUID> sentOrder = new ArrayList<>();
+        for (int call = 0; call < 3; call++) {
+            final List<ExerciseDTO> exercises = IntStream.range(0, 14).mapToObj(index -> exercise("Übung " + index, T1)).toList();
+            final List<PlanDTO> plans = IntStream.range(0, 13)
+                    .mapToObj(index -> new PlanDTO(UUID.randomUUID(), "Plan " + index, index, List.of(planExercise(8)), T1, null))
+                    .toList();
+            final List<WorkoutDTO> workouts = IntStream.range(0, 13)
+                    .mapToObj(index -> new WorkoutDTO(UUID.randomUUID(), null, "Training " + index, T1, T2,
+                            List.of(new WorkoutExerciseDTO(UUID.randomUUID(), "Rudern", List.of(new WorkoutSetDTO(8, null)))), T1, null))
+                    .toList();
+            send(exercises, plans, workouts).results().forEach(result -> sentOrder.add(result.id()));
+        }
+
+        final SyncResponse first = fetch(0);
+        final SyncResponse second = fetch(first.cursor());
+        final SyncResponse third = fetch(second.cursor());
+
+        assertThat(ids(first)).containsExactlyInAnyOrderElementsOf(sentOrder.subList(0, 50));
+        assertThat(ids(second)).containsExactlyInAnyOrderElementsOf(sentOrder.subList(50, 100));
+        assertThat(ids(third)).containsExactlyInAnyOrderElementsOf(sentOrder.subList(100, 120));
+        assertThat(List.of(first.hasMore(), second.hasMore(), third.hasMore())).containsExactly(true, true, false);
+        assertThat(second.changes().exercises()).isNotEmpty();
+        assertThat(second.changes().plans()).isNotEmpty().allSatisfy(plan -> assertThat(plan.exercises()).hasSize(1));
+        assertThat(second.changes().workouts()).isNotEmpty().allSatisfy(workout -> assertThat(workout.exercises()).hasSize(1));
+    }
+
+    @Test
+    void storedChangeSurvivesRollbackOfSurroundingTransaction() {
+        final ExerciseDTO exercise = exercise("Kniebeuge", T1);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            send(exercise);
+            status.setRollbackOnly();
+        });
+
+        assertThat(count("exercise")).isEqualTo(1);
     }
 
     @Test
@@ -293,6 +343,14 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
     private static void collect(final SyncResponse page, final List<Integer> pageSizes, final Set<UUID> ids) {
         pageSizes.add(page.changes().exercises().size());
         page.changes().exercises().forEach(exercise -> ids.add(exercise.id()));
+    }
+
+    private static List<UUID> ids(final SyncResponse page) {
+        final List<UUID> ids = new ArrayList<>();
+        page.changes().exercises().forEach(exercise -> ids.add(exercise.id()));
+        page.changes().plans().forEach(plan -> ids.add(plan.id()));
+        page.changes().workouts().forEach(workout -> ids.add(workout.id()));
+        return ids;
     }
 
     private SyncResponse send(final ExerciseDTO exercise) {

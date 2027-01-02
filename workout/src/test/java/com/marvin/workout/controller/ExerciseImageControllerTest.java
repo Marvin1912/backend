@@ -53,6 +53,16 @@ class ExerciseImageControllerTest extends AbstractWorkoutDatabaseTest {
     }
 
     @Test
+    void acceptsImageOfExactlyTwoMegabytes() {
+        final UUID id = UUID.randomUUID();
+        final byte[] content = jpeg(2 * 1024 * 1024);
+
+        put(id, content).expectStatus().isNoContent();
+
+        get(id).expectStatus().isOk().expectBody(byte[].class).isEqualTo(content);
+    }
+
+    @Test
     void rejectsTooLargeImage() {
         put(UUID.randomUUID(), jpeg(2 * 1024 * 1024 + 1)).expectStatus().isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
     }

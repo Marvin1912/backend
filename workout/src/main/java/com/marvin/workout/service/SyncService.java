@@ -11,6 +11,7 @@ import com.marvin.workout.dto.WorkoutDTO;
 import com.marvin.workout.repository.ExerciseRepository;
 import com.marvin.workout.repository.PlanRepository;
 import com.marvin.workout.repository.RevisionRepository;
+import com.marvin.workout.repository.RevisionRepository.RecordType;
 import com.marvin.workout.repository.RevisionRepository.RevisionRow;
 import com.marvin.workout.repository.SyncRepository;
 import com.marvin.workout.repository.WorkoutRepository;
@@ -29,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -68,6 +70,8 @@ public class SyncService {
         this.revisions = revisions;
         this.validator = validator;
         this.transaction = new TransactionTemplate(transactionManager);
+        // Each change must be committed on its own, even if a caller already runs in a transaction.
+        this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -132,9 +136,9 @@ public class SyncService {
         revisions.lock();
         final List<RevisionRow> rows = revisions.findAfter(cursor, MAX_ENTRIES + 1);
         final List<RevisionRow> page = rows.subList(0, Math.min(rows.size(), MAX_ENTRIES));
-        final List<ExerciseDTO> newerExercises = exercises.findByIds(ids(page, "exercise"));
-        final List<PlanDTO> newerPlans = plans.findByIds(ids(page, "plan"));
-        final List<WorkoutDTO> newerWorkouts = workouts.findByIds(ids(page, "workout"));
+        final List<ExerciseDTO> newerExercises = exercises.findByIds(ids(page, RecordType.EXERCISE));
+        final List<PlanDTO> newerPlans = plans.findByIds(ids(page, RecordType.PLAN));
+        final List<WorkoutDTO> newerWorkouts = workouts.findByIds(ids(page, RecordType.WORKOUT));
         return new SyncResponse(
                 page.isEmpty() ? cursor : page.get(page.size() - 1).revision(),
                 rows.size() > MAX_ENTRIES,
@@ -142,7 +146,7 @@ public class SyncService {
                 new SyncChangesDTO(newerExercises, newerPlans, newerWorkouts));
     }
 
-    private static List<UUID> ids(final List<RevisionRow> rows, final String type) {
-        return rows.stream().filter(row -> row.type().equals(type)).map(RevisionRow::id).toList();
+    private static List<UUID> ids(final List<RevisionRow> rows, final RecordType type) {
+        return rows.stream().filter(row -> row.type() == type).map(RevisionRow::id).toList();
     }
 }

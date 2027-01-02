@@ -42,24 +42,34 @@ public class RevisionRepository {
      * @return the rows, ordered by revision
      */
     public List<RevisionRow> findAfter(final long cursor, final int limit) {
-        return jdbc.sql("SELECT 'exercise' AS type, id, revision FROM workout.exercise WHERE revision > :cursor "
-                        + "UNION ALL SELECT 'plan', id, revision FROM workout.plan WHERE revision > :cursor "
-                        + "UNION ALL SELECT 'workout', id, revision FROM workout.workout WHERE revision > :cursor "
+        return jdbc.sql("SELECT 'EXERCISE' AS type, id, revision FROM workout.exercise WHERE revision > :cursor "
+                        + "UNION ALL SELECT 'PLAN', id, revision FROM workout.plan WHERE revision > :cursor "
+                        + "UNION ALL SELECT 'WORKOUT', id, revision FROM workout.workout WHERE revision > :cursor "
                         + "ORDER BY revision LIMIT :limit")
                 .param("cursor", cursor)
                 .param("limit", limit)
                 .query((resultSet, rowNumber) -> new RevisionRow(
-                        resultSet.getString("type"), resultSet.getObject("id", UUID.class), resultSet.getLong("revision")))
+                        RecordType.valueOf(resultSet.getString("type")), resultSet.getObject("id", UUID.class), resultSet.getLong("revision")))
                 .list();
+    }
+
+    /** The kinds of synchronised records. */
+    public enum RecordType {
+        /** An exercise. */
+        EXERCISE,
+        /** A training plan. */
+        PLAN,
+        /** A performed workout. */
+        WORKOUT
     }
 
     /**
      * A changed record.
      *
-     * @param type     {@code exercise}, {@code plan} or {@code workout}
+     * @param type     the kind of record
      * @param id       the record id
      * @param revision the revision of its last change
      */
-    public record RevisionRow(String type, UUID id, long revision) {
+    public record RevisionRow(RecordType type, UUID id, long revision) {
     }
 }
