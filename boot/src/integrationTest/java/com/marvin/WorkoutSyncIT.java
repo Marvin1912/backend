@@ -57,6 +57,8 @@ class WorkoutSyncIT extends AbstractIntegrationTest {
         assertThat(changes.get("workouts")).extracting(entry -> entry.get("id").asText()).containsExactly(workoutId.toString());
         assertThat(changes.get("exercises").get(0).get("updatedAt").asText()).isEqualTo("2027-01-02T10:00:00.123Z");
         assertThat(changes.get("workouts").get(0).get("exercises").get(0).get("sets").get(0).get("reps").asInt()).isEqualTo(8);
+        assertThat(changes.get("workouts").get(0).get("exercises").get(0).get("sets").get(0).get("weightKg").decimalValue())
+                .isEqualByComparingTo("62.5");
 
         final byte[] image = webTestClient.get()
                 .uri("/workout/images/" + changes.get("exercises").get(0).get("imageId").asText())
@@ -65,6 +67,26 @@ class WorkoutSyncIT extends AbstractIntegrationTest {
                 .expectHeader().contentType(MediaType.IMAGE_JPEG)
                 .expectBody(byte[].class).returnResult().getResponseBody();
         assertThat(image).isEqualTo(JPEG);
+    }
+
+    @Test
+    void unreadableEntriesDoNotBlockOthers() {
+        final UUID unknownField = UUID.randomUUID();
+
+        final JsonNode sent = sync("""
+                {"cursor": 0, "changes": {"exercises": [
+                  {"id": "%s", "name": "Dips", "updatedAt": "2027-01-02T10:00:00Z"},
+                  {"id": "%s", "name": "Rudern", "updatedAt": "2027-01-02T10:00:00Z", "dirty": 1},
+                  {"id": "no-uuid", "name": "Kniebeuge", "updatedAt": "2027-01-02T10:00:00Z"},
+                  {"id": "%s", "name": "Klimmzug", "updatedAt": "2027-01-02T10:00:00Z"}]}}
+                """.formatted(UUID.randomUUID(), unknownField, UUID.randomUUID()));
+
+        assertThat(sent.get("results")).extracting(result -> result.get("status").asText())
+                .containsExactly("APPLIED", "REJECTED", "REJECTED", "APPLIED");
+        assertThat(sent.get("results").get(1).get("id").asText()).isEqualTo(unknownField.toString());
+        assertThat(sent.get("results").get(1).get("reason").asText()).isEqualTo("Ungültiges Format");
+        assertThat(sent.get("results").get(2).get("id").isNull()).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM workout.exercise", Integer.class)).isEqualTo(2);
     }
 
     @Test
