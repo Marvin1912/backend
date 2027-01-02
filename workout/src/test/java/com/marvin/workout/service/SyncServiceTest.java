@@ -16,6 +16,7 @@ import com.marvin.workout.dto.SyncStatus;
 import com.marvin.workout.dto.WorkoutDTO;
 import com.marvin.workout.dto.WorkoutExerciseDTO;
 import com.marvin.workout.dto.WorkoutSetDTO;
+import com.marvin.workout.repository.RevisionRepository.RecordType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -31,6 +32,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -276,10 +279,64 @@ class SyncServiceTest extends AbstractWorkoutDatabaseTest {
 
     @Test
     void emptyPageKeepsCursor() {
+        final long cursor = send(exercise("Kniebeuge", T1)).cursor();
+
+        final SyncResponse response = fetch(cursor);
+
+        assertThat(response.cursor()).isEqualTo(cursor);
+        assertThat(response.hasMore()).isFalse();
+        assertThat(ids(response)).isEmpty();
+    }
+
+    @Test
+    void cursorAboveHighestRevisionIsReset() {
         final SyncResponse response = fetch(7);
 
-        assertThat(response.cursor()).isEqualTo(7);
+        assertThat(response.cursor()).isZero();
         assertThat(response.hasMore()).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(RecordType.class)
+    void cursorAboveHighestRevisionOfStoredRecordsIsReset(final RecordType newest) {
+        final ExerciseDTO exercise = exercise("Kniebeuge", T1);
+        final PlanDTO plan = new PlanDTO(UUID.randomUUID(), "Beine", 0, List.of(), T1, null);
+        final WorkoutDTO workout = new WorkoutDTO(UUID.randomUUID(), null, "Beine", T1, T2, List.of(), T2, null);
+        send(List.of(exercise), List.of(plan), List.of(workout));
+        final SyncResponse last = switch (newest) {
+            case EXERCISE -> send(new ExerciseDTO(exercise.id(), "Kniebeuge", null, null, T3, null));
+            case PLAN -> send(List.of(), List.of(new PlanDTO(plan.id(), "Beine", 0, List.of(), T3, null)), List.of());
+            case WORKOUT -> send(List.of(), List.of(), List.of(new WorkoutDTO(workout.id(), null, "Beine", T1, T2, List.of(), T3, null)));
+            default -> throw new IllegalStateException();
+        };
+
+        final SyncResponse response = fetch(last.cursor() + 5);
+
+        assertThat(response.cursor()).isEqualTo(last.cursor());
+        assertThat(response.hasMore()).isFalse();
+        assertThat(ids(response)).isEmpty();
+    }
+
+    @Test
+    void acceptsExactlyFiftyChanges() {
+        final List<ExerciseDTO> exercises = IntStream.range(0, 50).mapToObj(index -> exercise("Übung " + index, T1)).toList();
+
+        final SyncResponse response = send(exercises, List.of(), List.of());
+
+        assertThat(response.results()).hasSize(50).extracting(SyncResultDTO::status).containsOnly(SyncStatus.APPLIED);
+        assertThat(count("exercise")).isEqualTo(50);
+    }
+
+    @Test
+    void rejectedEntriesAreLogged(final CapturedOutput output) {
+        final ExerciseDTO invalid = exercise("a".repeat(121), T1);
+
+        send(invalid);
+
+        assertThat(output.getOut().lines().filter(line -> line.contains("WARN") && line.contains(invalid.id().toString())))
+                .singleElement().asString()
+                .contains("Rejected record " + invalid.id() + ": Name muss 1 bis 120 Zeichen lang sein")
+                .doesNotContain(invalid.name());
     }
 
     @Test

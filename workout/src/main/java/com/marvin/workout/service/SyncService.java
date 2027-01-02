@@ -70,7 +70,8 @@ public class SyncService {
         this.revisions = revisions;
         this.validator = validator;
         this.transaction = new TransactionTemplate(transactionManager);
-        // Each change must be committed on its own, even if a caller already runs in a transaction.
+        // Storing each change and reading the next page are transactions of their own, even if a caller already runs in one:
+        // a stored change stays committed whatever follows, and the lock is released after each step.
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
@@ -83,9 +84,7 @@ public class SyncService {
      */
     public SyncResponse sync(final SyncRequest request) {
         final SyncChangesDTO changes = request.changes();
-        if (changes.exercises().size() + changes.plans().size() + changes.workouts().size() > MAX_ENTRIES) {
-            throw new IllegalArgumentException("More than " + MAX_ENTRIES + " changes in one request");
-        }
+        requireAllowedSize(changes.exercises().size() + changes.plans().size() + changes.workouts().size());
         final List<SyncResultDTO> results = new ArrayList<>();
         changes.exercises().forEach(dto -> results.add(dto == null ? missingEntry()
                 : store(dto, dto.id(), dto.updatedAt(), exercises)));
@@ -96,8 +95,19 @@ public class SyncService {
         return transaction.execute(status -> readAfter(request.cursor(), results));
     }
 
+    static void requireAllowedSize(final int changes) {
+        if (changes > MAX_ENTRIES) {
+            throw new IllegalArgumentException("More than " + MAX_ENTRIES + " changes in one request");
+        }
+    }
+
     private static SyncResultDTO missingEntry() {
-        return new SyncResultDTO(null, SyncStatus.REJECTED, "Eintrag fehlt");
+        return rejected(null, "Eintrag fehlt");
+    }
+
+    private static SyncResultDTO rejected(final UUID id, final String reason) {
+        LOGGER.warn("Rejected record {}: {}", id, reason);
+        return new SyncResultDTO(id, SyncStatus.REJECTED, reason);
     }
 
     private <T> SyncResultDTO store(final T dto, final UUID id, final Instant updatedAt, final SyncRepository<T> repository) {
@@ -108,7 +118,7 @@ public class SyncService {
                     .distinct()
                     .sorted()
                     .collect(Collectors.joining("; "));
-            return new SyncResultDTO(id, SyncStatus.REJECTED, reason);
+            return rejected(id, reason);
         }
         try {
             final SyncStatus result = transaction.execute(status -> {
@@ -128,7 +138,7 @@ public class SyncService {
             return new SyncResultDTO(id, result, null);
         } catch (final DataAccessException exception) {
             LOGGER.error("Storing record {} failed", id, exception);
-            return new SyncResultDTO(id, SyncStatus.REJECTED, "Speichern fehlgeschlagen");
+            return rejected(id, "Speichern fehlgeschlagen");
         }
     }
 
@@ -140,7 +150,8 @@ public class SyncService {
         final List<PlanDTO> newerPlans = plans.findByIds(ids(page, RecordType.PLAN));
         final List<WorkoutDTO> newerWorkouts = workouts.findByIds(ids(page, RecordType.WORKOUT));
         return new SyncResponse(
-                page.isEmpty() ? cursor : page.get(page.size() - 1).revision(),
+                // A cursor above every stored revision means that the database was restored and lost records: the client then resends all.
+                page.isEmpty() ? Math.min(cursor, revisions.highest()) : page.get(page.size() - 1).revision(),
                 rows.size() > MAX_ENTRIES,
                 results,
                 new SyncChangesDTO(newerExercises, newerPlans, newerWorkouts));

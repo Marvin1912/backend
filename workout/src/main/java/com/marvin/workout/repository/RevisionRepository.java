@@ -35,6 +35,18 @@ public class RevisionRepository {
     }
 
     /**
+     * Returns the highest revision of all stored records.
+     *
+     * @return the revision, or {@code 0} if there are no records
+     */
+    public long highest() {
+        return jdbc.sql("SELECT GREATEST((SELECT max(revision) FROM workout.exercise), (SELECT max(revision) FROM workout.plan), "
+                        + "(SELECT max(revision) FROM workout.workout), 0)")
+                .query(Long.class)
+                .single();
+    }
+
+    /**
      * Finds the records changed after a revision.
      *
      * @param cursor the revision to start after
