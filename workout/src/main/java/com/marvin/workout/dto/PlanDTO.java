@@ -1,6 +1,7 @@
 package com.marvin.workout.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.marvin.workout.dto.validation.PlausibleTimestamp;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -25,6 +26,6 @@ public record PlanDTO(
         @NotNull(message = "Position fehlt") Integer position,
         @NotNull(message = "Übungen fehlen") @Size(max = 50, message = "Höchstens 50 Übungen je Plan erlaubt")
         List<@NotNull(message = "Übung fehlt") @Valid PlanExerciseDTO> exercises,
-        @NotNull(message = "Änderungszeitpunkt fehlt") Instant updatedAt,
-        Instant deletedAt) {
+        @NotNull(message = "Änderungszeitpunkt fehlt") @PlausibleTimestamp Instant updatedAt,
+        @PlausibleTimestamp Instant deletedAt) {
 }

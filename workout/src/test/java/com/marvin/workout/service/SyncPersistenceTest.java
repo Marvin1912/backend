@@ -122,6 +122,19 @@ class SyncPersistenceTest extends AbstractWorkoutDatabaseTest {
     }
 
     @Test
+    void deletedRecordsKeepTheirChildren() {
+        final PlanDTO plan = new PlanDTO(ID, "Beine", 0, List.of(planExercise(SQUAT, 5, 6), planExercise(LUNGE, 7)), T1, T1);
+        final WorkoutDTO workout = new WorkoutDTO(ID, ID, "Beine", T1, T1,
+                List.of(workoutExercise(SQUAT, "Kniebeuge", 5, 6), workoutExercise(LUNGE, "Ausfallschritt", 7)), T2, T2);
+
+        service.sync(new SyncRequest(0, new SyncChangesDTO(null, List.of(plan), List.of(workout))));
+
+        assertThat(fetch(0).changes()).isEqualTo(new SyncChangesDTO(List.of(), List.of(plan), List.of(workout)));
+        assertThat(count("plan_set")).isEqualTo(3);
+        assertThat(count("workout_set")).isEqualTo(3);
+    }
+
+    @Test
     void failedReplacementKeepsStoredWorkoutAndDoesNotBlockOthers() {
         final WorkoutDTO stored = workout("Beine", T1, workoutExercise(SQUAT, "Kniebeuge", 5, 6), workoutExercise(LUNGE, "Schritt", 7));
         final long cursor = sendWorkouts(stored).cursor();
@@ -137,22 +150,8 @@ class SyncPersistenceTest extends AbstractWorkoutDatabaseTest {
         assertThat(fetch(cursor).changes().workouts()).containsExactly(other);
     }
 
-    // PostgreSQL stores timestamps up to the year 294276 only.
     @ParameterizedTest
-    @ValueSource(strings = {"+300000-01-01T00:00:00Z", "+584556046-01-01T00:00:00Z", "+999999999-12-31T23:59:59Z"})
-    void rejectsTimestampAboveDatabaseRange(final String updatedAt) {
-        final ExerciseDTO other = new ExerciseDTO(UUID.randomUUID(), "Dips", null, null, T1, null);
-
-        final SyncResponse response = sendExercises(new ExerciseDTO(ID, "Dips", null, null, Instant.parse(updatedAt), null), other);
-
-        assertThat(response.results()).containsExactly(
-                new SyncResultDTO(ID, SyncStatus.REJECTED, "Speichern fehlgeschlagen"),
-                new SyncResultDTO(other.id(), SyncStatus.APPLIED, null));
-        assertThat(response.changes().exercises()).containsExactly(other);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"2027-07-01T10:00:00.123456Z", "2027-03-28T01:30:00.000001Z", "1969-12-31T23:59:59.999999Z", "1500-01-01T00:00:00Z"})
+    @ValueSource(strings = {"2027-07-01T10:00:00.123456Z", "2027-03-28T01:30:00.000001Z", "2000-01-01T00:00:00.000001Z"})
     void keepsMicrosecondsOfTimestamps(final String value) {
         final Instant timestamp = Instant.parse(value);
         final WorkoutDTO workout = new WorkoutDTO(ID, null, "Beine", timestamp, timestamp, List.of(), timestamp, timestamp);

@@ -1,6 +1,7 @@
 package com.marvin.workout.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.marvin.workout.dto.validation.PlausibleTimestamp;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -22,6 +23,6 @@ public record ExerciseDTO(
         @NotNull(message = "Name fehlt") @Size(min = 1, max = 120, message = "Name muss 1 bis 120 Zeichen lang sein") String name,
         @Size(max = 1000, message = "Notiz darf höchstens 1000 Zeichen lang sein") String note,
         UUID imageId,
-        @NotNull(message = "Änderungszeitpunkt fehlt") Instant updatedAt,
-        Instant deletedAt) {
+        @NotNull(message = "Änderungszeitpunkt fehlt") @PlausibleTimestamp Instant updatedAt,
+        @PlausibleTimestamp Instant deletedAt) {
 }
