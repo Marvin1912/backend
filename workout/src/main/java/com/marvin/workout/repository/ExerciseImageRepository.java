@@ -1,49 +1,30 @@
 package com.marvin.workout.repository;
 
-import java.util.Optional;
+import com.marvin.workout.entity.ExerciseImageEntity;
 import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Reads and writes exercise images. Images are immutable once stored. */
+/** Spring Data JPA repository for {@link ExerciseImageEntity}. Images are immutable once stored. */
 @Repository("workoutExerciseImageRepository")
-public class ExerciseImageRepository {
-
-    private static final String CONTENT_TYPE = "image/jpeg";
-
-    private final JdbcClient jdbc;
-
-    /**
-     * Creates the repository.
-     *
-     * @param jdbc the JDBC client
-     */
-    public ExerciseImageRepository(final JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
+public interface ExerciseImageRepository extends JpaRepository<ExerciseImageEntity, UUID> {
 
     /**
      * Stores an image. An already existing image with the same id is kept unchanged.
      *
-     * @param id      the image id
-     * @param content the JPEG bytes
-     */
-    public void save(final UUID id, final byte[] content) {
-        jdbc.sql("INSERT INTO workout.exercise_image (id, content, content_type) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING")
-                .params(id, content, CONTENT_TYPE)
-                .update();
-    }
-
-    /**
-     * Looks up an image.
+     * <p>Native, because simultaneous uploads of the same image must all succeed: {@code save} would let all but one fail.</p>
      *
-     * @param id the image id
-     * @return the image bytes, or empty if unknown
+     * @param id          the image id
+     * @param content     the image bytes
+     * @param contentType the media type of the image
      */
-    public Optional<byte[]> find(final UUID id) {
-        return jdbc.sql("SELECT content FROM workout.exercise_image WHERE id = ?")
-                .param(id)
-                .query((resultSet, rowNumber) -> resultSet.getBytes("content"))
-                .optional();
-    }
+    @Transactional
+    @Modifying
+    @Query(value = "INSERT INTO workout.exercise_image (id, content, content_type) VALUES (:id, :content, :contentType) "
+            + "ON CONFLICT (id) DO NOTHING", nativeQuery = true)
+    void insertIfAbsent(@Param("id") UUID id, @Param("content") byte[] content, @Param("contentType") String contentType);
 }

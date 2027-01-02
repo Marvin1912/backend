@@ -8,13 +8,9 @@ import com.marvin.workout.dto.SyncResponse;
 import com.marvin.workout.dto.SyncResultDTO;
 import com.marvin.workout.dto.SyncStatus;
 import com.marvin.workout.dto.WorkoutDTO;
-import com.marvin.workout.repository.ExerciseRepository;
-import com.marvin.workout.repository.PlanRepository;
 import com.marvin.workout.repository.RevisionRepository;
 import com.marvin.workout.repository.RevisionRepository.RecordType;
 import com.marvin.workout.repository.RevisionRepository.RevisionRow;
-import com.marvin.workout.repository.SyncRepository;
-import com.marvin.workout.repository.WorkoutRepository;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.time.Instant;
@@ -45,9 +41,9 @@ public class SyncService {
 
     private static final int MAX_ENTRIES = 50;
 
-    private final ExerciseRepository exercises;
-    private final PlanRepository plans;
-    private final WorkoutRepository workouts;
+    private final ExerciseStore exercises;
+    private final PlanStore plans;
+    private final WorkoutStore workouts;
     private final RevisionRepository revisions;
     private final Validator validator;
     private final TransactionTemplate transaction;
@@ -55,14 +51,14 @@ public class SyncService {
     /**
      * Creates the service.
      *
-     * @param exercises          the exercise repository
-     * @param plans              the plan repository
-     * @param workouts           the workout repository
+     * @param exercises          the exercise store
+     * @param plans              the plan store
+     * @param workouts           the workout store
      * @param revisions          the revision repository
      * @param validator          the validator for incoming records
      * @param transactionManager the transaction manager
      */
-    public SyncService(final ExerciseRepository exercises, final PlanRepository plans, final WorkoutRepository workouts,
+    public SyncService(final ExerciseStore exercises, final PlanStore plans, final WorkoutStore workouts,
             final RevisionRepository revisions, final Validator validator, final PlatformTransactionManager transactionManager) {
         this.exercises = exercises;
         this.plans = plans;
@@ -110,7 +106,7 @@ public class SyncService {
         return new SyncResultDTO(id, SyncStatus.REJECTED, reason);
     }
 
-    private <T> SyncResultDTO store(final T dto, final UUID id, final Instant updatedAt, final SyncRepository<T> repository) {
+    private <T> SyncResultDTO store(final T dto, final UUID id, final Instant updatedAt, final SyncStore<T> store) {
         final Set<ConstraintViolation<T>> violations = validator.validate(dto);
         if (!violations.isEmpty()) {
             final String reason = violations.stream()
@@ -125,14 +121,14 @@ public class SyncService {
                 revisions.lock();
                 // The database keeps microseconds only; without truncation a resent record would not compare equal.
                 final Instant incoming = updatedAt.truncatedTo(ChronoUnit.MICROS);
-                final Optional<Instant> stored = repository.findUpdatedAt(id);
+                final Optional<Instant> stored = store.findUpdatedAt(id);
                 if (stored.filter(incoming::equals).isPresent()) {
                     return SyncStatus.APPLIED;
                 }
                 if (stored.filter(incoming::isBefore).isPresent()) {
                     return SyncStatus.STALE;
                 }
-                repository.upsert(dto, revisions.next());
+                store.upsert(dto, revisions.next());
                 return SyncStatus.APPLIED;
             });
             return new SyncResultDTO(id, result, null);

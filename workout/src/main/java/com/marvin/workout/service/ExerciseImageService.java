@@ -1,15 +1,21 @@
 package com.marvin.workout.service;
 
+import com.marvin.workout.entity.ExerciseImageEntity;
 import com.marvin.workout.repository.ExerciseImageRepository;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/** Manages exercise images. */
+/**
+ * Manages exercise images.
+ *
+ * <p>Clients convert images to JPEG before uploading; any other format, such as PNG or HEIC, is rejected.</p>
+ */
 @Service("workoutExerciseImageService")
 public class ExerciseImageService {
 
+    private static final String CONTENT_TYPE = "image/jpeg";
     private static final byte[] JPEG_SIGNATURE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     private final ExerciseImageRepository repository;
@@ -35,7 +41,7 @@ public class ExerciseImageService {
                 || !Arrays.equals(content, 0, JPEG_SIGNATURE.length, JPEG_SIGNATURE, 0, JPEG_SIGNATURE.length)) {
             throw new IllegalArgumentException("Image content is not a JPEG");
         }
-        repository.save(id, content);
+        repository.insertIfAbsent(id, content, CONTENT_TYPE);
     }
 
     /**
@@ -45,6 +51,6 @@ public class ExerciseImageService {
      * @return the image bytes, or empty if unknown
      */
     public Optional<byte[]> find(final UUID id) {
-        return repository.find(id);
+        return repository.findById(id).map(ExerciseImageEntity::getContent);
     }
 }
